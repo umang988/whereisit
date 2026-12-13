@@ -161,7 +161,7 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - The code screen can show `attemptsLeft` from the `code_wrong` error body (`ApiError.body`) and wait `resendAfterSeconds` before offering a resend.
 - Phone check (AUTH-08): `otp_challenges` already has the `verify_phone` purpose and `whatsapp` channel. Add `user_id` to the challenge, and model the limits per phone on `EmailCodes.checkAddressLimits`. Add `phone_enc`, `phone_hash` (unique) and `phone_verified_at` to `users`.
 
-### S04 Auth in the app, profile, phone check: 2026-12-13, done except the check on an Android phone
+### S04 Auth in the app, profile, phone check: 2026-12-13, done
 
 **Built**
 - Tables (migration `0003_profile_phone_terms`): `users` gains `home_city_id` and `home_locality_id`, `in_city_since` (first of the month), `born_here`, `phone_enc`, `phone_hash` (unique), `phone_verified_at`, `terms_version` and `terms_accepted_at`. `otp_challenges` gains `user_id`, so a phone code belongs to the account that asked for it.
@@ -191,10 +191,21 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 **Verified:** `npm run verify` green. Initial bundle unchanged at 561 kB raw, 155 kB gzipped; the sign-in sheet is a 13 kB lazy chunk.
 - The web app was driven in headless Chrome at phone size against the real API and the local database: 14 checks passed. Signed-out Profile, the sign-in sheet with the terms links, the terms page opened from sign-in, sending an email code, a wrong code with tries left, the right code leading a new person to the welcome step with the browsing area offered as home, saving the profile, Edit profile, the phone check by WhatsApp code to the verified row, a reload restoring the session from the cookie, sign out, and still signed out after a reload. No token in localStorage. The only console error was the 400 from the deliberately wrong code.
 - Through the dev proxy with curl: sign-in refused without `termsVersion`, the cookie is httpOnly on `/api/auth`, both month and born-here refused, a bad number refused, the per-number wait applying across accounts, `phone_already_verified`, `phone_taken` for a second account, sign-out clearing the cookie and a later refresh answering `refresh_token_invalid`. In the database the phone exists only as `v1.…` ciphertext and a hash.
-- Android: `cap sync` picks up both new plugins; the debug build compiles, with no Facebook library on its classpath. **Not checked on the phone**: wireless debugging was not reachable this session (Keystore storage, restore after restarting the app, code autofill, the back button over the sheets).
+- Android: `cap sync` picks up both new plugins; the debug build compiles, with no Facebook library on its classpath (APK 17.9 MB).
+- On the founder's Galaxy S22 (Android 16, wireless adb, live reload against the local API), every step passed:
+  - Profile signed out opens the sign-in sheet; the email field brings up the email keyboard and its Go key sends the code.
+  - The code step shows the resend countdown and opens the number pad by itself; the right code signs in, and the welcome step offers the browsing area as home.
+  - Force-stopping and restarting the app keeps the person signed in (the refresh token comes back from the Keystore). Reloading on `/profile/edit` restores the session before the guard runs.
+  - Edit profile: picking a home area, month and year popovers, saving; Profile then reads "In Pune since March 2023" and "Lives in Kharadi, Pune".
+  - Phone check: phone keypad with the `+91` prefix, code from the API log, then "Verified" with the masked number.
+  - Sign out shows its toast. The back button closes only the sign-in sheet, not the app, and the person is still signed out after a restart. Signing in again as a returning person skips the welcome step.
+- Fixed after the phone check:
+  - Choosing a month or year reset "time in the city" to nothing: Ionic's `ionChange` bubbles, so the selects inside the radio group fired the group's handler. `ProfileForm` now ignores change events from inside the group; its spec dispatches bubbling events, as Ionic does, and failed before the fix.
+  - The code field did not focus on Android, so the number pad did not open. `CodeEntry` now waits for Ionic's input to be ready (`componentOnReady`) before focusing it.
+  - The "Profile saved." and "You are signed out." toasts covered the tab bar. They are now anchored above it (`positionAnchor`); measured in headless Chrome, they end 8 px above the tabs.
 
 **Leftovers and follow-ups**
-- Check on the Galaxy S22: email sign-in, restart the app and stay signed in, Edit profile, phone check, sign out. Then mark AUTH-07 and AUTH-08 done.
+- The welcome step can be closed (back button or swipe). The person stays signed in without a name, and Profile shows "Add your name". S05 should ask for a name before the first request is posted if it is still missing.
 - Google and Apple: OAuth client IDs (web; Android with the debug and release SHA-1s; iOS) and the Apple Services ID with its redirect URL, in `app-settings.ts` and the API's `GOOGLE_CLIENT_IDS` and `APPLE_CLIENT_IDS`. Then check both end to end. The Google button uses a plain icon; Google's branding rules want the official "G" mark before launch.
 - WhatsApp: a Meta Business account, a WhatsApp Business number and an approved authentication template with a copy-code button. Confirm the button parameters of the Cloud API adapter with a test send. Keep the access token in a secrets manager.
 - iOS (needs a Mac): `cap sync ios`, the Sign in with Apple capability, the Google URL scheme, and leaving the Facebook SDK out of the iOS build (the equivalent of the Android properties).
@@ -204,6 +215,7 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - Phone encryption uses a key from the environment. Move to envelope encryption with a KMS when secrets move to a secrets manager.
 - Ionic's `ion-input` adds its own empty `role="alert"` element when it has helper text, next to ours. Review in the accessibility pass (BETA-01), possibly by using Ionic's `errorText`.
 - `nx serve app` also starts the API (`dependsOn: api:serve`); don't run `npm run start:api` alongside it.
+- Running on a phone with live reload makes the Capacitor CLI add `android:networkSecurityConfig` to `AndroidManifest.xml` and write `res/xml/network_security_config.xml`, which allows plain http for the whole app. Revert both before committing; they must never reach a release build.
 
 **Notes for S05**
 - Posting a request: call `await gate.requireSignIn('post')` from the Ask screen before sending, and carry on if it returns true. Posting needs no phone (PRD v0.2); suggestions, votes and confirmations (S07) use `requireVerifiedPhone`.

@@ -73,7 +73,7 @@ type FieldErrors = Partial<Record<'displayName' | 'homeLocalityId' | 'inCitySinc
       @if (homeArea(); as area) {
         <ion-radio-group
           [value]="tenure()"
-          (ionChange)="tenure.set($event.detail.value)"
+          (ionChange)="tenureChanged($event)"
           [attr.aria-labelledby]="'tenure-heading'"
         >
           <h2 id="tenure-heading" class="question">{{ m.profileForm.tenure(area.city.name) }}</h2>
@@ -217,6 +217,12 @@ export class ProfileForm {
       ? this.m.profileForm.changeHomeArea(this.homeAreaName())
       : this.m.profileForm.chooseHomeArea,
   );
+
+  protected tenureChanged(event: CustomEvent<{ value: Tenure }>): void {
+    // Ionic's change events bubble: ignore the month and year selects inside the group.
+    if (event.target !== event.currentTarget) return;
+    this.tenure.set(event.detail.value);
+  }
 
   protected async chooseHomeArea(): Promise<void> {
     const { AreaPickerPage } = await import('../area/area-picker-page');

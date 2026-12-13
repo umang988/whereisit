@@ -48,6 +48,7 @@ export class EditProfilePage {
       message: this.m.profileForm.saved,
       duration: 2500,
       position: 'bottom',
+      positionAnchor: 'tab-bar', // above the tabs, not over them
     });
     await toast.present();
     await this.nav.navigateBack('/profile');

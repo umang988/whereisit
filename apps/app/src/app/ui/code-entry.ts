@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   output,
@@ -107,7 +108,7 @@ export class CodeEntry {
     Math.max(0, Math.ceil((this.sentAt() + this.resendAfterSeconds() * 1000 - this.now()) / 1000)),
   );
 
-  private readonly field = viewChild.required(IonInput);
+  private readonly field = viewChild.required(IonInput, { read: ElementRef });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
@@ -118,7 +119,17 @@ export class CodeEntry {
       this.now.set(Date.now());
       this.code.set('');
     });
-    afterNextRender(() => void this.field().setFocus());
+    afterNextRender(() => void this.focusField());
+  }
+
+  /** Ionic builds its native input after Angular renders: wait for it, then focus. */
+  private async focusField(): Promise<void> {
+    const host = this.field().nativeElement as HTMLElement & {
+      componentOnReady?: () => Promise<unknown>;
+      setFocus?: () => Promise<void>;
+    };
+    await host.componentOnReady?.();
+    await host.setFocus?.();
   }
 
   protected onInput(value: string | null | undefined): void {

@@ -125,7 +125,12 @@ export class ProfilePage {
   }
 
   private async toast(message: string): Promise<void> {
-    const toast = await this.toasts.create({ message, duration: 3000, position: 'bottom' });
+    const toast = await this.toasts.create({
+      message,
+      duration: 3000,
+      position: 'bottom',
+      positionAnchor: 'tab-bar', // above the tabs, not over them
+    });
     await toast.present();
   }
 }

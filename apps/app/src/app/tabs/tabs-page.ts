@@ -12,7 +12,7 @@ import { MESSAGES } from '../i18n/messages';
   imports: [IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs],
   template: `
     <ion-tabs>
-      <ion-tab-bar slot="bottom" [attr.aria-label]="m.tabs.label">
+      <ion-tab-bar id="tab-bar" slot="bottom" [attr.aria-label]="m.tabs.label">
         <ion-tab-button tab="home">
           <ion-icon name="home-outline" aria-hidden="true" />
           <ion-label>{{ m.tabs.home }}</ion-label>

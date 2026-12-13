@@ -49,8 +49,9 @@ async function stable(fixture: ComponentFixture<unknown>) {
   await fixture.whenStable();
 }
 
+/** An Ionic event: like Ionic's own, it bubbles to the elements around it. */
 function emit(element: Element | null | undefined, event: string, value: unknown) {
-  element?.dispatchEvent(new CustomEvent(event, { detail: { value } }));
+  element?.dispatchEvent(new CustomEvent(event, { detail: { value }, bubbles: true }));
 }
 
 function submit(element: HTMLElement) {
