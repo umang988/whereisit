@@ -18,6 +18,7 @@ import { AreaStore } from '../area/area-store';
 import { AuthGate } from '../auth/auth-gate';
 import { Session } from '../auth/session';
 import { MESSAGES } from '../i18n/messages';
+import { Avatar } from '../ui/avatar';
 import { commonErrorMessage } from '../ui/error-message';
 import { ErrorState } from '../ui/error-state';
 import { ListSkeleton } from '../ui/list-skeleton';
@@ -30,6 +31,7 @@ import { ListSkeleton } from '../ui/list-skeleton';
 @Component({
   selector: 'wi-profile-page',
   imports: [
+    Avatar,
     ErrorState,
     IonButton,
     IonContent,
@@ -62,11 +64,6 @@ export class ProfilePage {
   protected readonly areaName = computed(() => {
     const area = this.area();
     return area ? this.m.area.name(area.locality.name, area.city.name) : '';
-  });
-
-  protected readonly initial = computed(() => {
-    const name = this.session.user()?.displayName?.trim();
-    return name ? name[0].toLocaleUpperCase() : '';
   });
 
   protected readonly tenure = computed(() => {

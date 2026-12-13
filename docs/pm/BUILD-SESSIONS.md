@@ -222,3 +222,65 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - `Session.user().homeArea` is a sensible default locality for a new request, after the browsing area.
 - Add the profile photo with media uploads: strip EXIF, show it in the Profile header in place of the initial.
 - Request routes are signed-in by default (global guard); use `@CurrentUser()`.
+
+### S05 Requests and media: 2026-12-13, done
+
+**Built**
+- Tables (migration `0004_requests_and_media`): `media` (owner, purpose `request_photo` or `avatar`, status pending, ready, rejected or deleted, declared type and size, object key, width, height, size, `attached_at`); `requests` (author, `client_ref`, city, locality, `location` as the locality's centre, title, body, category, urgency, `budget_inr`, `photo_id`, status, `flags`); `users.photo_media_id`.
+- Media (ADR-012): `POST /api/media/uploads` answers a presigned PUT URL valid for 10 minutes (30 uploads an hour per account); the app sends the file straight to storage; `POST /api/media/:id/complete` checks the real format from the bytes (JPEG, PNG or WebP, at most 10 MB and 50 megapixels), turns it the right way up, resizes it (request photos to 1600 px on the longest side, avatars cropped to 512 × 512 around the interesting part) and re-encodes it as WebP with no metadata at `m/{id}.webp`. The raw upload is deleted. An image is attached once, to one request or one profile, and only by its owner.
+- Storage behind `ObjectStorage`: `S3Storage` for any S3-compatible bucket (signs content type and length, so a URL can't carry a bigger file) and `LocalDiskStorage` for development (`.data/media`, HMAC-signed upload URLs, served by `/api/media/local`). Production refuses local storage. Settings: `MEDIA_STORAGE`, `MEDIA_LOCAL_DIR`, `MEDIA_PUBLIC_BASE_URL`, `S3_BUCKET`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` (in `.env.example`).
+- Requests (ASK-01, ASK-04): `POST /api/requests` (201; 200 with the first request when the same `clientRef` is sent again), `GET /api/requests?localityId=&cursor=&limit=` (newest first, keyset paging on the UUID v7 id) and `GET /api/requests/:id`, both readable without an account. Posting needs a name (`name_required`). Title 10-140 characters with spaces collapsed, details up to 2000, budget in whole rupees up to 1 crore. 5 requests an hour per account, counted in the database under an advisory lock, answering 429 with `Retry-After`.
+- Content checks (`moderation/`): profanity in English, Hinglish and Devanagari, with lookalike letters and stretched words caught, is refused with 400 `content_not_allowed` naming the field. Phone numbers, links and email addresses are posted but recorded in `requests.flags` for the moderation queue.
+- Category suggestion from synonyms (`suggestCategories` in shared-models, Zod-free so the app can import it through `@whereisit/shared-models/category-suggest`). The app shows the suggestion as the person types; when the app sends no category, the API suggests one from the same code.
+- Profile photo (finishes AUTH-03): `PUT /api/me/photo` and `DELETE /api/me/photo`; `photoUrl` on `MeDto` and on the author of a request (`PersonDto`: name, photo, home city and time in the city, never the locality or contact details).
+- Ask screen: what you need (with a counter), details, category (suggested, changeable, or "Not sure"), where (the browsing area, changeable through the area picker's new "request" wording), when (today, this week, any time), photo and budget. Anyone can fill it in; Post asks for sign-in and, if missing, a name (`AuthGate.requireName`, `NameStepModal`). The draft stays on the device until posted. Offline, the post waits and is sent with the same `clientRef` when the connection returns. A photo picked while signed out is held on the device and uploaded at Post; signed in, it uploads at once, with retry and remove.
+- Photos in the app: `PhotoUploader` redraws the photo on the device (upright, at most 1600 px, JPEG) before sending, so it is quicker on a weak signal; the server strips metadata whatever arrives. `photoErrorMessage` gives the same wording on Ask and Profile.
+- Request page (`/requests/:id`, outside the tabs so a link opens from anywhere): title, area and time, who asked with their photo and time in the city, urgency, category, budget, details, photo, "This is your request" for the asker, and an empty "Suggestions from locals (0)" section until S07. Not found and offline states.
+- Home lists the requests in the browsing area, newest first, with pull to refresh, paging at the end of the list, a reload when coming back to the tab, and the existing empty state. The ranked feed is FEED-01 in S07.
+- Edit profile: photo add, change and remove (`ProfilePhoto`); the Profile header and requests show it through a shared `Avatar`.
+- The tab bar hides while the on-screen keyboard is open (`KeyboardState`), so forms keep the screen.
+- Tests: API 196 (was 110), shared-models 97 (was 62), api-client 26 (was 21), app 207 (was 162).
+
+**Decisions** (inside ADR-0004 and the proposed ADR-012, no new ADR)
+- Images are processed by the API when the upload completes, until the worker exists (S08). sharp 0.35 has no install script and runs on Windows.
+- Development stores media on local disk with URLs signed like S3's, instead of MinIO: Docker isn't installed here, and the app's upload code is the same either way.
+- A request's location is its locality's centre. Nobody is asked for an exact point, and none is ever returned.
+- Budget is one amount in rupees (`budget_inr`), not a range: simpler to type and to show ("Budget about ₹1,500").
+- The rate limit is counted in the database, not the in-memory `RateLimiter`, so it holds across API instances and restarts.
+- Every image is re-encoded, so there is no `exif_stripped` flag: a ready image has no metadata by construction.
+- Locality defaults to the area being browsed. The PRD's "defaults to mine" reads that way here; the home area is one tap away in the picker.
+
+**Verified:** `npm run verify` green. Initial bundle 565 kB raw, 156 kB gzipped (was 561 and 155); the Ask screen is a 107 kB lazy chunk (19 kB gzipped).
+- Done-when, in headless Chrome at phone size against the real API and the local database: first run in Baner, Ask filled in while signed out with a 2400 × 1800 JPEG carrying GPS and an orientation tag, the category suggested ("Tailoring and alterations"), the photo held, Post, sign-in by email code, the welcome step for the name, then the request page with the photo, and the request on Home 1.5 s after posting, above an older one. The served photo was a 1200 × 1600 WebP, turned upright, with no EXIF, XMP or ICC data; the raw upload was gone from storage; the API's answer held no coordinates. No console errors.
+- Profile photo in the same way: saved, shown on Edit profile and in the Profile header, served as a 512 × 512 WebP with no EXIF.
+- Found and fixed by that check: the dev server answered 404 for every image, because Express's `sendFile` refuses paths through a dot folder (`.data/media`). Images are now sent from memory, and the test storage lives under a `.data` folder so the HTTP spec catches it.
+- On the founder's Galaxy S22 (Android 16, wireless adb, live reload against the local API), every step passed after the fixes below:
+  - Signed out: typing a title suggested "Home repairs"; a reload of the app brought the draft back; the budget opened the number pad; "Add photo" opened Android's photo picker, and the photo came back upright and was held until Post.
+  - Post asked for sign-in ("Sign in to post your request"), the code went in by itself, and closing the welcome step without a name led to "Add your name" before posting. The request page then showed the name, urgency, category, "Budget about ₹800", the details and the photo; Home listed the request with its thumbnail; the back gesture returned to Home.
+  - Edit profile: a photo picked, saved and shown at once, then in the Profile header and next to the author of a second request. Signed in, that second request posted without any sheet.
+- Fixed after the phone check:
+  - With the keyboard open, the tab bar and the Post footer both stayed above it, leaving a quarter of the screen for the form. Ionic hides the tab bar only on events from the Capacitor keyboard plugin, which isn't installed. `KeyboardState` (Android and iOS only) now notices the keyboard from the viewport's height, and the tabs page hides the tab bar while it is open. Post stays above the keyboard.
+  - The photo thumbnail overlapped the budget field's label: more space below both.
+  - "Add budget" now puts the cursor in the new field, with the number pad open.
+  - After posting, Ask scrolls back to the top for the next request.
+- Android's photo picker offers no camera, so a photo can't be taken from Ask yet.
+
+**Leftovers and follow-ups**
+- Taking a photo from Ask: Android's photo picker has no camera. Add a "Take photo" choice with `@capacitor/camera` (a new dependency, for the founder to approve).
+- Consider `@capacitor/keyboard` (a new dependency): Ionic's own keyboard handling (tab bar, scroll assist) expects it; `KeyboardState` stands in for the tab bar until then.
+- Not checked on the phone: posting offline and sending when the connection returns (turning the network off drops wireless adb). The browser spec covers it; check by hand on the phone with mobile data off.
+- HEIC photos (iPhone, some Android phones) are refused unless the device can redraw them as JPEG first. Decide whether the API should accept HEIC (sharp needs a build with libheif).
+- S3 or R2 is unit-tested only. Before staging: a bucket with CORS allowing PUT from the app's origins, public read on `m/*` only, a lifecycle rule expiring `uploads/*`, and one upload end to end.
+- S08: move image processing to the worker, and delete media left pending or never attached (a replaced or removed profile photo is already deleted from storage).
+- S09: the moderation queue showing `requests.flags` (MOD-02), and report and block on the request page (MOD-01). A removed request should delete its photo.
+- The request page has no share or "..." menu yet (ASK-05, MOD-01) and no edit or close (ASK-03, S10). "We've notified people nearby" waits for S08.
+- Home has no offline copy of the list (UX §5 wants cached items with an offline bar): part of the feed in S07.
+- Ask doesn't show "Already answered nearby" (ASK-02, S11) or the business switch (ASK-06, R2).
+- ADR-012 (media) is still Proposed in the architecture doc although the build now follows it; accept it, or say what to change.
+- `profile-form.ts` has an older lint warning (unused `_`).
+
+**Notes for S06**
+- Place photos can reuse the media pipeline: add a purpose to `MEDIA_PURPOSES` and the `media_purpose` enum (a migration), with its size rule in `image-processing.ts`; `MediaService.attach()` keeps each image on one owner.
+- In the app, reuse `PhotoUploader`, `photoErrorMessage` and `Avatar`.
+- Places need real pins, unlike requests: a place's position is public, a person's never is. Use the `geoPoint` column type.
+- Links to a request are `/requests/:id`, open without an account and outside the tabs; the suggestions section on that page is where S07 adds suggestions.

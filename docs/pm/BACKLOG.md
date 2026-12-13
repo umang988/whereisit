@@ -15,9 +15,9 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | In progress (S03: API checks Google and Apple tokens. S04: native plugin and web buttons, shown only once the client IDs are set: Google on Android and the web, Apple on iOS and the web. Untested with real accounts until the OAuth client IDs exist) | R1 | S2 |
 | AUTH-06 | Sign in with an email code | Must | 3 | Done (S03 API; S04 code screen with one-time-code autofill and paste. SES production access is external setup) | R1 | S2 |
 | AUTH-07 | Sessions with rotating refresh tokens; account linking | Must | 3 | Done (S03 API and account linking; S04: Keystore and Keychain storage, httpOnly cookie on the web, refresh interceptor, sign out and sign out on all devices in Profile; checked on an Android phone) | R1 | S2 |
-| AUTH-03 | Profile with time in the city | Must | 3 | In progress (S04: name, home area, time in the city or born here, set at first sign-in and in Edit profile. The photo waits for uploads in S05) | R1 | S2 |
-| ASK-01 | Post a request | Must | 5 | Idea | R1 | S2 |
-| ASK-04 | Rate limits and content checks | Must | 3 | Idea | R1 | S2 |
+| AUTH-03 | Profile with time in the city | Must | 3 | Done (S04: name, home area, time in the city or born here, set at first sign-in and in Edit profile. S05: profile photo added, changed or removed in Edit profile, cropped square with its metadata stripped, shown in the Profile header and next to requests) | R1 | S2 |
+| ASK-01 | Post a request | Must | 5 | Done (S05: Ask screen with a category suggested from synonyms, the browsing area by default, urgency, optional photo and budget; sign-in and a name asked for only at Post; draft kept on the device and posted when back online; request page; Home lists the area's requests. Seen on Home 1.5 s after posting in a browser check) | R1 | S2 |
+| ASK-04 | Rate limits and content checks | Must | 3 | Done (S05: 5 requests an hour per account, counted in the database; profanity in English, Hinglish and Devanagari blocked; phone numbers, links and emails posted but flagged on the request. The queue that shows the flags is MOD-02, S09) | R1 | S2 |
 | PLACE-01 | Add a place that isn't listed | Must | 5 | Idea | R1 | S2 |
 | MOD-05 | Community guidelines and terms acceptance | Must | 1 | In progress (S04: accepted by continuing at every sign-in, version recorded; terms and guidelines pages. The text is a draft for founder and lawyer review; link from the report flow in S09) | R1 | S2 |
 | PLACE-02 | Place page | Must | 3 | Idea | R1 | S3 |
@@ -39,7 +39,7 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | FEED-03 | Search across requests and places | Must | 5 | Idea | R1 | S5 |
 | MOD-01 | Report and block | Must | 3 | Idea | R1 | S5 |
 | MOD-02 | Moderation queue and audit log | Must | 5 | Idea | R1 | S5 |
-| MOD-03 | Automatic checks: spam, profanity, personal data | Must | 3 | Idea | R1 | S5 |
+| MOD-03 | Automatic checks: spam, profanity, personal data | Must | 3 | In progress (S05: profanity blocked and personal data flagged on requests, photo metadata stripped. Spam checks, suggestions and the review queue in S09) | R1 | S5 |
 | AUTH-04 | Delete account in the app and on the web | Must | 3 | Idea | R1 | S5 |
 | ADMIN-01 | Cities, localities, categories, launch switches | Must | 3 | Idea | R1 | S5 |
 | ASK-03 | Edit, close, mark found | Must | 3 | Idea | R1 | S5 |

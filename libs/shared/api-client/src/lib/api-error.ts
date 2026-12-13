@@ -84,11 +84,14 @@ function kindOf(status: number): ApiErrorKind {
 /** Request timeout. Generous, because many users are on a weak mobile signal. */
 export const REQUEST_TIMEOUT_MS = 20_000;
 
+/** Uploading a photo on a weak signal can take a while. */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
 /** Applies the timeout and error mapping every API call shares. */
-export function apiCall<T>(): MonoTypeOperatorFunction<T> {
+export function apiCall<T>(timeoutMs = REQUEST_TIMEOUT_MS): MonoTypeOperatorFunction<T> {
   return (source) =>
     source.pipe(
-      timeout({ first: REQUEST_TIMEOUT_MS }),
+      timeout({ first: timeoutMs }),
       catchError((error: unknown) => throwError(() => toApiError(error))),
     );
 }

@@ -10,6 +10,7 @@ import type { Database } from '../db/database';
 import { otpChallenges, users } from '../db/schema';
 import { GeoService } from '../geo/geo.service';
 import { RecordingWhatsAppSender } from '../test/recording-whatsapp-sender';
+import { testMediaService } from '../test/test-media';
 import { connectTestDatabase } from '../test/test-database';
 import { UsersService } from '../users/users.service';
 import { authErrorCode } from './auth-errors';
@@ -50,7 +51,7 @@ describe('Phone check (database)', () => {
     Logger.overrideLogger(false);
     ({ pool, db } = connectTestDatabase());
     env = validateEnv({ NODE_ENV: 'test', DATABASE_URL: inject('databaseUrl') });
-    usersService = new UsersService(db, env, new GeoService(db));
+    usersService = new UsersService(db, env, new GeoService(db), testMediaService(db));
     whatsapp = new RecordingWhatsAppSender();
     phoneCheck = new PhoneCheckService(db, env, usersService, whatsapp, new RateLimiter());
   });

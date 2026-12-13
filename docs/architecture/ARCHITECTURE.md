@@ -18,7 +18,7 @@ Last updated: 2026-12-13
 | 009 | Push | **Accepted: FCM for Android only** (a Firebase project used for nothing else), APNs directly for iOS, standard Web Push (VAPID) for the web app. `@capacitor/push-notifications` on devices. See `docs/adr/0009-push-delivery.md`. | Android push goes through FCM whichever service sends it; iOS and the web don't need it | FCM for every platform; OneSignal (still uses FCM on Android) |
 | 010 | Background jobs | **Redis + BullMQ** | Notification fan-out, outcome prompts, image processing, moderation | SQS, RabbitMQ |
 | 011 | Search | **Postgres full-text search + pg_trgm** in R1. Meilisearch or OpenSearch only when needed. | No extra infrastructure early | |
-| 012 | Media | **S3-compatible storage** (AWS S3 Mumbai or Cloudflare R2). Uploads go straight from the app via presigned URLs; a worker resizes images and strips EXIF. | Cheap, and file uploads never pass through the API | |
+| 012 | Media | **S3-compatible storage** (AWS S3 Mumbai or Cloudflare R2). Uploads go straight from the app via presigned URLs; a worker resizes images and strips EXIF. Until the worker exists (S08) the API processes each image when the upload is completed; development stores files on local disk. | Cheap, and file uploads never pass through the API | |
 | 013 | Hosting | **AWS ap-south-1 (Mumbai)**: Docker on ECS Fargate with RDS Postgres and ElastiCache. A single VM with Docker Compose is fine for the closed beta. | Low latency in India and simpler data-protection posture | GCP Mumbai, DigitalOcean Bangalore |
 | 014 | API style | **REST + OpenAPI**, with a typed Angular client generated from it | Simple, cacheable, mobile-friendly | GraphQL |
 | 015 | Vendor purchases | **Web portal only**; no in-app purchase in the mobile app | Store billing rules and fees (PRD §10) | Apple and Google in-app purchase |
@@ -148,12 +148,12 @@ Key columns. All tables have `id` (UUID v7), `created_at` and `updated_at`.
 
 | Table | Notable columns |
 |---|---|
-| users | `email?` (verified, unique), `email_verified_at`, `phone_enc?` (AES-256-GCM with `FIELD_ENCRYPTION_KEY`), `phone_hash?` (unique HMAC of the number, for lookup), `phone_verified_at`, `display_name`, `roles` (array), `home_city_id` (follows the locality), `home_locality_id`, `in_city_since` (first of the month), `born_here`, `terms_version`, `terms_accepted_at`, `status` (active, suspended), `deleted_at`. S03 created the email, name, roles and status columns; S04 the home area, time in the city, phone and terms columns. `deleted_at` and a photo arrive with their stories. |
+| users | `email?` (verified, unique), `email_verified_at`, `phone_enc?` (AES-256-GCM with `FIELD_ENCRYPTION_KEY`), `phone_hash?` (unique HMAC of the number, for lookup), `phone_verified_at`, `display_name`, `roles` (array), `home_city_id` (follows the locality), `home_locality_id`, `in_city_since` (first of the month), `born_here`, `terms_version`, `terms_accepted_at`, `status` (active, suspended), `deleted_at`. S03 created the email, name, roles and status columns; S04 the home area, time in the city, phone and terms columns; S05 `photo_media_id` (the profile photo). `deleted_at` arrives with AUTH-04. |
 | user_identities | `user_id`, `provider` (google, apple, email), `provider_subject`, `email`; unique (`provider`, `provider_subject`) |
 | auth_sessions | One row per refresh token: `user_id`, `family_id` (one sign-in on one device), `refresh_token_hash` (SHA-256, unique), `expires_at`, `rotated_at`, `revoked_at`, `revoked_reason`. `device_id` joins when the devices table exists (S08). |
 | otp_challenges | `purpose` (sign_in, verify_phone), `channel` (email, whatsapp), `destination_hash` and `code_hash` (HMAC-SHA256 with a server secret), `user_id?` (the account a phone check is for), `attempts`, `expires_at`, `consumed_at`. Only the newest code for a destination (and account, for phone checks) is accepted. |
 | localities | `city_id`, `name`, `boundary geography(MultiPolygon)`, `centroid geography(Point)` |
-| requests | `author_id`, `city_id`, `locality_id`, `location geography(Point)` (never returned to clients), `title`, `body`, `category_id`, `urgency`, `budget_range`, `allow_business_responses`, `status` (open, answered, resolved, closed, removed), `resolved_answer_id`, `search tsvector` |
+| requests | `author_id`, `client_ref` (unique per author: a repeated post returns the first), `city_id`, `locality_id`, `location geography(Point)` (the locality's centre; never returned to clients), `title`, `body`, `category_id`, `urgency` (today, this_week, whenever), `budget_inr`, `photo_id` (unique), `status` (open, answered, resolved, closed, removed), `flags` (phone_number, link, email: posted, but for review). S05 created these; `allow_business_responses` (R2), `resolved_answer_id` and `search tsvector` arrive with their stories. |
 | answers | `request_id`, `author_id`, `body`, `place_id?`, `knowledge_source` (regular, once, heard), `affiliation` (none, owner_or_staff, family_or_friend), `score`, `status` |
 | places | `name`, `category_id`, `location geography(Point)`, `address_text`, `locality_id`, `phone_enc`, `hours jsonb`, `created_by`, `claimed_vendor_id?`, `status` (active, closed, merged, removed), `merged_into_id`, `confirmations_count`, `last_confirmed_at` |
 | votes | primary key (`user_id`, `answer_id`), `weight` |
@@ -168,7 +168,7 @@ Key columns. All tables have `id` (UUID v7), `created_at` and `updated_at`.
 | lead_responses | unique (`request_id`, `vendor_id`), `body`, `price_quote?`, `credits_spent`, `status` |
 | reports, moderation_actions, blocks | Target type and id, reason, status, moderator, audit trail |
 | devices, notifications | `platform` (android, ios, web), `push_provider` (fcm, apns, webpush), `push_token`, last seen; the in-app notification list |
-| media | `owner_id`, `kind`, `object_key`, `width`, `height`, `status`, `exif_stripped` |
+| media | `owner_id`, `purpose` (request_photo, avatar), `status` (pending, ready, rejected, deleted), `declared_type`, `declared_bytes`, `object_key`, `width`, `height`, `byte_size`, `attached_at`. Every ready image is a re-encoded WebP with no metadata, so there is no `exif_stripped` flag. |
 
 ## 6. Key flows
 
@@ -226,7 +226,7 @@ Key columns. All tables have `id` (UUID v7), `created_at` and `updated_at`.
 
 ## 9. Environments, CI/CD and observability
 
-- **Environments:** local (Postgres + PostGIS through Docker Compose, or PGlite without Docker; Redis and MinIO join in later sessions), dev, staging, production.
+- **Environments:** local (Postgres + PostGIS through Docker Compose, or PGlite without Docker; Redis joins in S08; media goes to a local folder, or any S3-compatible bucket), dev, staging, production.
 - **CI (GitHub Actions):** lint, type-check, unit tests, and build only the affected projects. End-to-end tests with Playwright against the web build. Android builds with Gradle. **iOS builds need macOS and Xcode.** The team is on Windows, so plan for a Mac (a Mac mini is enough) or a cloud macOS CI runner from W4.
 - **Releases:** TestFlight and Play internal testing for the beta. Database migrations run as a separate step before the app rolls out.
 - **Observability:** Sentry for errors in the app, console and API. OpenTelemetry traces. Structured JSON logs. Uptime checks. Product analytics (e.g. PostHog) using the event names from PRD §6.

@@ -1,5 +1,13 @@
 import { ApiError, type ApiErrorKind } from '@whereisit/api-client';
-import type { AuthSessionDto, CityDto, LocalityDto, MeDto } from '@whereisit/shared-models';
+import type {
+  AuthSessionDto,
+  CategoryDto,
+  CityDto,
+  LocalityDto,
+  MeDto,
+  MediaDto,
+  RequestDto,
+} from '@whereisit/shared-models';
 import type { SelectedArea } from '../area/area-store';
 import type { KeyValueStorage } from '../area/key-value-storage';
 import type { RefreshTokenStore } from '../auth/refresh-token-store';
@@ -74,6 +82,7 @@ export const asha: MeDto = {
   id: '0193a000-0000-7000-8000-0000000000a1',
   email: 'asha@example.com',
   displayName: 'Asha Rao',
+  photoUrl: null,
   roles: ['user'],
   homeArea: banerArea,
   inCitySince: '2024-06',
@@ -81,6 +90,55 @@ export const asha: MeDto = {
   phone: null,
   termsVersion: '2026-12-13',
 };
+
+export const tailoring: CategoryDto = {
+  id: '0193a000-0000-7000-8000-0000000000c1',
+  slug: 'tailoring',
+  name: 'Tailoring and alterations',
+  parentSlug: null,
+  synonyms: ['tailor', 'alteration', 'darzi', 'blazer'],
+};
+
+export const plumbing: CategoryDto = {
+  id: '0193a000-0000-7000-8000-0000000000c2',
+  slug: 'plumbing',
+  name: 'Plumbing',
+  parentSlug: null,
+  synonyms: ['plumber', 'leak', 'tap'],
+};
+
+/** A request photo as the API answers it, after processing. */
+export const requestPhoto: MediaDto = {
+  id: '0193a000-0000-7000-8000-0000000000e1',
+  url: 'http://localhost:3000/api/media/local/m/0193a000-0000-7000-8000-0000000000e1.webp',
+  width: 1200,
+  height: 900,
+};
+
+/** Asha's request in Baner, an hour old. */
+export function blazerRequest(overrides: Partial<RequestDto> = {}): RequestDto {
+  return {
+    id: '0193a000-0000-7000-8000-0000000000f1',
+    title: 'Tailor who can alter a blazer by Friday',
+    body: 'Sleeves need shortening.\nNear Baner Road if possible.',
+    category: { id: tailoring.id, slug: tailoring.slug, name: tailoring.name },
+    area: { city: pune, locality: baner },
+    urgency: 'this_week',
+    budgetInr: 1500,
+    photo: requestPhoto,
+    status: 'open',
+    author: {
+      id: asha.id,
+      displayName: 'Asha Rao',
+      photoUrl: null,
+      homeCity: 'Pune',
+      inCitySince: '2024-06',
+      bornHere: false,
+    },
+    createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+    ...overrides,
+  };
+}
 
 let tokenCount = 0;
 

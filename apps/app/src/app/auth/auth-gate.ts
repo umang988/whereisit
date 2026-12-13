@@ -38,6 +38,18 @@ export class AuthGate {
     return !!this.session.user()?.phone;
   }
 
+  /**
+   * True once signed in with a name, asking for whichever is missing. Posting
+   * a request needs it: others see the name with the request.
+   */
+  async requireName(reason: SignInReason = 'general'): Promise<boolean> {
+    if (!(await this.requireSignIn(reason))) return false;
+    if (this.session.user()?.displayName) return true;
+    const { NameStepModal } = await import('./name-step-modal');
+    await this.present(NameStepModal, {});
+    return !!this.session.user()?.displayName;
+  }
+
   private async present(component: Type<unknown>, componentProps: Record<string, unknown>) {
     const modal = await this.modals.create({ component, componentProps });
     await modal.present();

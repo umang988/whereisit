@@ -18,7 +18,8 @@
     "skipDefaultLibCheck": true,
     "paths": {
       "@whereisit/api-client": ["./libs/shared/api-client/src/index.ts"],
-      "@whereisit/shared-models": ["./libs/shared/models/src/index.ts"]
+      "@whereisit/shared-models": ["./libs/shared/models/src/index.ts"],
+      "@whereisit/shared-models/category-suggest": ["./libs/shared/models/src/lib/category-suggest.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

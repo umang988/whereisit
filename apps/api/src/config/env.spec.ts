@@ -30,6 +30,12 @@ describe('validateEnv', () => {
       WHATSAPP_TEMPLATE_NAME: '',
       WHATSAPP_TEMPLATE_LANGUAGE: 'en',
       WHATSAPP_GRAPH_VERSION: 'v23.0',
+      MEDIA_STORAGE: 'local',
+      MEDIA_LOCAL_DIR: '.data/media',
+      MEDIA_PUBLIC_BASE_URL: '',
+      S3_BUCKET: '',
+      S3_ENDPOINT: '',
+      S3_FORCE_PATH_STYLE: false,
     });
   });
 
@@ -74,6 +80,22 @@ describe('validateEnv', () => {
     );
   });
 
+  it('needs a bucket and a public address for S3 storage', () => {
+    expect(() => validateEnv({ ...base, MEDIA_STORAGE: 's3' })).toThrow('S3_BUCKET is required');
+    expect(() => validateEnv({ ...base, MEDIA_STORAGE: 's3', S3_BUCKET: 'media' })).toThrow(
+      'MEDIA_PUBLIC_BASE_URL is required',
+    );
+    const minio = validateEnv({
+      ...base,
+      MEDIA_STORAGE: 's3',
+      S3_BUCKET: 'media',
+      MEDIA_PUBLIC_BASE_URL: 'http://localhost:9000/media',
+      S3_ENDPOINT: 'http://localhost:9000',
+      S3_FORCE_PATH_STYLE: 'true',
+    });
+    expect(minio.S3_FORCE_PATH_STYLE).toBe(true);
+  });
+
   describe('in production', () => {
     const production = {
       ...base,
@@ -87,6 +109,9 @@ describe('validateEnv', () => {
       WHATSAPP_PHONE_NUMBER_ID: '123456789012345',
       WHATSAPP_ACCESS_TOKEN: 'EAAG-test-token',
       WHATSAPP_TEMPLATE_NAME: 'phone_code',
+      MEDIA_STORAGE: 's3',
+      S3_BUCKET: 'whereisit-media',
+      MEDIA_PUBLIC_BASE_URL: 'https://media.whereisit.example',
     };
 
     it('accepts a complete configuration', () => {
@@ -102,6 +127,7 @@ describe('validateEnv', () => {
       ['FIELD_ENCRYPTION_KEY', { FIELD_ENCRYPTION_KEY: undefined }],
       ['WHATSAPP_TRANSPORT', { WHATSAPP_TRANSPORT: 'console' }],
       ['WHATSAPP_TEMPLATE_NAME', { WHATSAPP_TEMPLATE_NAME: undefined }],
+      ['MEDIA_STORAGE', { MEDIA_STORAGE: 'local' }],
     ])('refuses a missing or development %s', (name, override) => {
       expect(() => validateEnv({ ...production, ...override })).toThrow(name);
     });

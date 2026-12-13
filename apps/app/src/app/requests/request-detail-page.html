@@ -1,0 +1,91 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/home" [text]="m.common.back" />
+    </ion-buttons>
+    <ion-title role="heading" aria-level="1">{{ m.request.title }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @switch (view()) {
+    @case ('loading') {
+      <wi-list-skeleton [rows]="4" />
+    }
+    @case ('not-found') {
+      <wi-empty-state
+        icon="file-tray-outline"
+        [heading]="m.request.notFound.title"
+        [message]="m.request.notFound.message"
+      >
+        <ion-button routerLink="/home">{{ m.request.backHome }}</ion-button>
+      </wi-empty-state>
+    }
+    @case ('error') {
+      <wi-error-state [error]="request.error()" (retry)="request.reload()" />
+    }
+    @case ('ready') {
+      @if (request.value(); as request) {
+        <article class="request">
+          <h2 class="title">{{ request.title }}</h2>
+          <p class="meta">{{ m.request.meta(request.area.locality.name, request.createdAt) }}</p>
+
+          <div class="author">
+            <wi-avatar
+              [name]="request.author.displayName"
+              [photoUrl]="request.author.photoUrl"
+              [size]="32"
+            />
+            <p>{{ m.person.line(request.author.displayName, request.author) }}</p>
+          </div>
+
+          <ul class="facts">
+            <li>
+              <ion-icon name="time-outline" aria-hidden="true" />
+              {{ m.request.urgency[request.urgency] }}
+            </li>
+            @if (request.category; as category) {
+              <li>
+                <ion-icon name="grid-outline" aria-hidden="true" />
+                {{ category.name }}
+              </li>
+            }
+            @if (request.budgetInr !== null) {
+              <li>
+                <ion-icon name="wallet-outline" aria-hidden="true" />
+                {{ m.request.budget(request.budgetInr) }}
+              </li>
+            }
+          </ul>
+
+          @if (request.body) {
+            <p class="body">{{ request.body }}</p>
+          }
+
+          @if (request.photo; as photo) {
+            <img
+              class="photo"
+              [src]="photo.url"
+              [width]="photo.width"
+              [height]="photo.height"
+              [alt]="m.request.photoAlt(request.title)"
+            />
+          }
+
+          @if (mine()) {
+            <p class="yours">{{ m.request.yours }}</p>
+          }
+        </article>
+
+        <section class="suggestions" aria-labelledby="suggestions-heading">
+          <h2 id="suggestions-heading">{{ m.request.suggestions(0) }}</h2>
+          <wi-empty-state
+            icon="chatbubbles-outline"
+            [heading]="m.request.noSuggestions"
+            [message]="m.request.noSuggestionsMessage(request.area.locality.name)"
+          />
+        </section>
+      }
+    }
+  }
+</ion-content>

@@ -1,0 +1,24 @@
+.list-heading {
+  margin: var(--wi-space-4) var(--wi-space-4) var(--wi-space-2);
+  font-size: var(--wi-font-size-md);
+  font-weight: var(--wi-font-weight-bold);
+  color: var(--wi-color-text-muted);
+}
+
+ion-item {
+  --min-height: var(--wi-touch-target);
+}
+
+ion-label h3 {
+  margin-bottom: var(--wi-space-1);
+  font-size: var(--wi-font-size-md);
+  font-weight: var(--wi-font-weight-bold);
+  line-height: var(--wi-line-height-tight);
+  white-space: normal;
+}
+
+ion-thumbnail {
+  --border-radius: var(--wi-radius-sm);
+  width: 64px;
+  height: 64px;
+}

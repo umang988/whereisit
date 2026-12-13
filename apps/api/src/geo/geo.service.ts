@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { AreaDto, CityDto, LatLng, LocalityDto } from '@whereisit/shared-models';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { DB, type Database } from '../db/database';
 import { cities, localities } from '../db/schema';
 
@@ -51,7 +51,41 @@ export class GeoService {
    * since, so a saved home area still shows.
    */
   async findArea(localityId: string, { activeOnly = false } = {}): Promise<AreaDto | null> {
-    const [row] = await this.db
+    const [row] = await this.areaQuery()
+      .where(
+        activeOnly
+          ? and(
+              eq(localities.id, localityId),
+              eq(localities.isActive, true),
+              eq(cities.isLaunched, true),
+            )
+          : eq(localities.id, localityId),
+      )
+      .limit(1);
+    return row ? toArea(row) : null;
+  }
+
+  /** Several areas by locality id, retired ones included, for lists of requests. */
+  async findAreas(localityIds: readonly string[]): Promise<Map<string, AreaDto>> {
+    const unique = [...new Set(localityIds)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.areaQuery().where(inArray(localities.id, unique));
+    return new Map(rows.map((row) => [row.locality.id, toArea(row)]));
+  }
+
+  /** City names by id. */
+  async cityNames(cityIds: readonly string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(cityIds)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: cities.id, name: cities.name })
+      .from(cities)
+      .where(inArray(cities.id, unique));
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  private areaQuery() {
+    return this.db
       .select({
         locality: {
           id: localities.id,
@@ -69,17 +103,7 @@ export class GeoService {
       })
       .from(localities)
       .innerJoin(cities, eq(cities.id, localities.cityId))
-      .where(
-        activeOnly
-          ? and(
-              eq(localities.id, localityId),
-              eq(localities.isActive, true),
-              eq(cities.isLaunched, true),
-            )
-          : eq(localities.id, localityId),
-      )
-      .limit(1);
-    return row ? { city: row.city, locality: { ...row.locality, citySlug: row.city.slug } } : null;
+      .$dynamic();
   }
 
   /**
@@ -110,4 +134,11 @@ export class GeoService {
       .limit(1);
     return row ?? null;
   }
+}
+
+function toArea(row: {
+  locality: Omit<AreaDto['locality'], 'citySlug'>;
+  city: AreaDto['city'];
+}): AreaDto {
+  return { city: row.city, locality: { ...row.locality, citySlug: row.city.slug } };
 }

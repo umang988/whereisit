@@ -1,0 +1,188 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title role="heading" aria-level="1">{{ m.ask.title }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="form">
+    <div class="field">
+      <ion-textarea
+        class="what"
+        [label]="m.ask.what"
+        labelPlacement="stacked"
+        fill="outline"
+        autocapitalize="sentences"
+        [placeholder]="m.ask.whatPlaceholder"
+        [autoGrow]="true"
+        [rows]="2"
+        [maxlength]="titleMax"
+        [counter]="true"
+        [value]="title()"
+        [attr.aria-invalid]="errors().title ? 'true' : null"
+        (ionInput)="title.set($event.detail.value ?? ''); clearError('title')"
+      />
+      <p class="field-error" role="alert">{{ errors().title }}</p>
+    </div>
+
+    <div class="field">
+      <ion-textarea
+        [label]="m.ask.details"
+        labelPlacement="stacked"
+        fill="outline"
+        autocapitalize="sentences"
+        [placeholder]="m.ask.detailsPlaceholder"
+        [autoGrow]="true"
+        [rows]="2"
+        [maxlength]="bodyMax"
+        [value]="body()"
+        [attr.aria-invalid]="errors().body ? 'true' : null"
+        (ionInput)="body.set($event.detail.value ?? ''); clearError('body')"
+      />
+      <p class="field-error" role="alert">{{ errors().body }}</p>
+    </div>
+  </div>
+
+  <ion-list class="choices" inset>
+    @if (categories.value(); as categories) {
+      <ion-item>
+        <ion-icon slot="start" name="grid-outline" aria-hidden="true" />
+        <ion-select
+          [label]="m.ask.category"
+          interface="modal"
+          [interfaceOptions]="{ header: m.ask.category }"
+          [placeholder]="m.ask.categoryPlaceholder"
+          [value]="categoryValue()"
+          (ionChange)="chooseCategory($event)"
+        >
+          @for (category of categories; track category.id) {
+            <ion-select-option [value]="category.id">{{ category.name }}</ion-select-option>
+          }
+          <ion-select-option value="">{{ m.ask.categoryNone }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+    }
+    <ion-item button [detail]="true" (click)="chooseArea()">
+      <ion-icon slot="start" name="location-outline" aria-hidden="true" />
+      <ion-label>
+        <h2>{{ m.ask.where }}</h2>
+        <p>{{ areaName() }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+  @if (chosenCategory() === undefined && suggestion()) {
+    <p class="note">{{ m.ask.categorySuggested }}</p>
+  }
+  <p class="field-error inset" role="alert">{{ errors().categoryId || errors().localityId }}</p>
+
+  <section class="section" aria-labelledby="when-heading">
+    <h2 id="when-heading">{{ m.ask.when }}</h2>
+    <ion-segment [value]="urgency()" (ionChange)="chooseUrgency($event)">
+      @for (value of urgencies; track value) {
+        <ion-segment-button [value]="value">
+          <ion-label>{{ m.ask.urgency[value] }}</ion-label>
+        </ion-segment-button>
+      }
+    </ion-segment>
+  </section>
+
+  <section class="section extras">
+    <input
+      #fileInput
+      class="wi-visually-hidden"
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      tabindex="-1"
+      aria-hidden="true"
+      (change)="photoPicked($event)"
+    />
+
+    @if (photo(); as photo) {
+      <div class="photo">
+        @if (photo.status === 'preparing') {
+          <div class="photo-placeholder">
+            <ion-spinner name="crescent" aria-hidden="true" />
+          </div>
+          <p class="photo-status" role="status">{{ m.ask.photoPreparing }}</p>
+        } @else {
+          <img class="photo-preview" [src]="photo.preview" [alt]="m.ask.photoAlt" />
+          <div class="photo-side">
+            <p class="photo-status" role="status">
+              @if (photo.status === 'uploading') {
+                <ion-spinner name="crescent" aria-hidden="true" />
+                {{ m.ask.photoUploading }}
+              } @else if (photo.status === 'held') {
+                {{ m.ask.photoWaiting }}
+              }
+            </p>
+            @if (photo.status === 'failed') {
+              <ion-button fill="outline" size="small" (click)="retryPhoto()">
+                {{ m.ask.retryPhoto }}
+              </ion-button>
+            }
+            <ion-button fill="clear" size="small" color="danger" (click)="removePhoto()">
+              <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
+              {{ m.ask.removePhoto }}
+            </ion-button>
+          </div>
+        }
+      </div>
+    }
+    <p class="field-error" role="alert">{{ errors().photo }}</p>
+
+    @if (budget() !== null) {
+      <div class="budget">
+        <ion-input
+          #budgetInput
+          type="text"
+          inputmode="numeric"
+          [label]="m.ask.budget"
+          labelPlacement="stacked"
+          fill="outline"
+          [helperText]="m.ask.budgetHelp"
+          [value]="budget()"
+          [attr.aria-invalid]="errors().budget ? 'true' : null"
+          (ionInput)="budget.set($event.detail.value ?? ''); clearError('budget')"
+        />
+        <ion-button
+          fill="clear"
+          [attr.aria-label]="m.ask.removeBudget"
+          (click)="removeBudget()"
+        >
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </div>
+      <p class="field-error" role="alert">{{ errors().budget }}</p>
+    }
+
+    <div class="add">
+      @if (!photo()) {
+        <ion-button fill="outline" (click)="pickPhoto()">
+          <ion-icon slot="start" name="camera-outline" aria-hidden="true" />
+          {{ m.ask.addPhoto }}
+        </ion-button>
+      }
+      @if (budget() === null) {
+        <ion-button fill="outline" (click)="addBudget()">
+          <ion-icon slot="start" name="add" aria-hidden="true" />
+          {{ m.ask.addBudget }}
+        </ion-button>
+      }
+    </div>
+  </section>
+</ion-content>
+
+<ion-footer>
+  <div class="post">
+    <p class="field-error" role="alert">{{ errors().form }}</p>
+    <p class="public-note">{{ m.ask.publicNote }}</p>
+    <ion-button expand="block" [disabled]="busy()" (click)="post()">
+      @if (busy()) {
+        <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+        {{ m.ask.posting }}
+      } @else {
+        {{ m.ask.post }}
+      }
+    </ion-button>
+  </div>
+</ion-footer>

@@ -73,6 +73,27 @@ export const updateProfileSchema = z
   });
 export type UpdateProfileRequest = z.input<typeof updateProfileSchema>;
 
+/** Sets the profile photo to an uploaded, completed image (purpose `avatar`). */
+export const setProfilePhotoSchema = z.object({ mediaId: z.uuid() });
+export type SetProfilePhotoRequest = z.input<typeof setProfilePhotoSchema>;
+
+/**
+ * Someone as other people see them, next to their requests and suggestions:
+ * their name, photo and time in their home city. Never their home locality,
+ * email or phone.
+ */
+export interface PersonDto {
+  id: string;
+  /** Null for an account that never set a name. */
+  displayName: string | null;
+  photoUrl: string | null;
+  /** The city their time in the city is about. Null until they choose a home area. */
+  homeCity: string | null;
+  /** `YYYY-MM`, the month they moved to their home city. */
+  inCitySince: string | null;
+  bornHere: boolean;
+}
+
 /** A verified phone, as its owner sees it. Never shown to anyone else. */
 export interface VerifiedPhoneDto {
   /** For example `+91 ••••• •3210`. */
@@ -87,6 +108,8 @@ export interface MeDto {
   email: string | null;
   /** Null until they set one (email-code accounts start without a name). */
   displayName: string | null;
+  /** Their profile photo, resized and without metadata. Null until they add one. */
+  photoUrl: string | null;
   roles: UserRole[];
   /** Where they live. Null until they choose it. */
   homeArea: AreaDto | null;

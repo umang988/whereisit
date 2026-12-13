@@ -1,0 +1,62 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title role="heading" aria-level="1">{{ m.home.title }}</ion-title>
+  </ion-toolbar>
+  <ion-toolbar>
+    <wi-area-button />
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content />
+  </ion-refresher>
+
+  @switch (view()) {
+    @case ('loading') {
+      <wi-list-skeleton />
+    }
+    @case ('error') {
+      <wi-error-state [error]="error()" (retry)="retry()" />
+    }
+    @case ('empty') {
+      <wi-empty-state
+        icon="chatbubbles-outline"
+        [heading]="m.home.emptyTitle"
+        [message]="m.home.emptyMessage"
+      >
+        <ion-button (click)="ask()">{{ m.home.ask }}</ion-button>
+        <ion-button fill="outline" (click)="changeArea()">{{ m.home.changeArea }}</ion-button>
+      </wi-empty-state>
+    }
+    @case ('list') {
+      @if (current(); as feed) {
+        <h2 id="list-heading" class="list-heading">{{ m.home.listHeading(areaName()) }}</h2>
+        <ion-list aria-labelledby="list-heading">
+          @for (request of feed.items; track request.id) {
+            <ion-item button lines="full" [detail]="false" [routerLink]="['/requests', request.id]">
+              <ion-label>
+                <h3>{{ request.title }}</h3>
+                <p>
+                  {{ m.request.meta(request.area.locality.name, request.createdAt) }} ·
+                  {{ m.request.urgency[request.urgency] }}
+                </p>
+                @if (request.category; as category) {
+                  <p>{{ category.name }}</p>
+                }
+              </ion-label>
+              @if (request.photo; as photo) {
+                <ion-thumbnail slot="end">
+                  <img [src]="photo.url" alt="" loading="lazy" />
+                </ion-thumbnail>
+              }
+            </ion-item>
+          }
+        </ion-list>
+        <ion-infinite-scroll [disabled]="!feed.nextCursor" (ionInfinite)="loadMore($event)">
+          <ion-infinite-scroll-content [loadingText]="m.home.loadingMore" />
+        </ion-infinite-scroll>
+      }
+    }
+  }
+</ion-content>

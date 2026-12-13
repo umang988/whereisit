@@ -68,12 +68,29 @@ export class AreaPickerPage implements OnInit {
   readonly next = input<string>();
   /** In `pick` mode: the area to start from. */
   readonly selected = input<SelectedArea | null>(null);
+  /** In `pick` mode: what the area is for, which sets the wording. */
+  readonly pickFor = input<'home' | 'request'>('home');
 
   protected readonly nextUrl = computed(() => safeNextUrl(this.next()));
   protected readonly title = computed(() => {
     const mode = this.mode();
-    if (mode === 'pick') return this.m.area.picker.titleHome;
+    if (mode === 'pick') {
+      return this.pickFor() === 'request'
+        ? this.m.area.picker.titleRequest
+        : this.m.area.picker.titleHome;
+    }
     return mode === 'change' ? this.m.area.picker.titleChange : this.m.area.picker.titleFirstRun;
+  });
+
+  protected readonly heading = computed(() => {
+    if (this.mode() !== 'pick') return this.m.area.picker.heading;
+    return this.pickFor() === 'request'
+      ? this.m.area.picker.requestHeading
+      : this.m.area.picker.homeHeading;
+  });
+  protected readonly intro = computed(() => {
+    if (this.mode() !== 'pick') return this.m.area.picker.intro;
+    return this.pickFor() === 'request' ? this.m.area.picker.requestIntro : this.m.area.picker.homeIntro;
   });
 
   ngOnInit(): void {

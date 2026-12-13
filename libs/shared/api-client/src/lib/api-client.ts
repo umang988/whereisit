@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import {
   type EnvironmentProviders,
   inject,
@@ -11,20 +11,28 @@ import type {
   CategoryDto,
   CityDto,
   CodeSentDto,
+  CreateRequestRequest,
+  CreateUploadRequest,
   EmailCodeSentDto,
   EmailCodeStartRequest,
   EmailCodeVerifyRequest,
   GoogleSignInRequest,
   HealthDto,
   LatLng,
+  ListRequestsQuery,
   LocalityDto,
+  MediaDto,
+  MediaUploadDto,
   MeDto,
   PhoneCheckStartRequest,
   PhoneCheckVerifyRequest,
+  RequestDto,
+  RequestPageDto,
+  SetProfilePhotoRequest,
   UpdateProfileRequest,
 } from '@whereisit/shared-models';
-import type { Observable } from 'rxjs';
-import { apiCall } from './api-error';
+import { map, type Observable } from 'rxjs';
+import { apiCall, UPLOAD_TIMEOUT_MS } from './api-error';
 
 /** Base URL of the API including its `/api` prefix, without a trailing slash. */
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
@@ -51,6 +59,10 @@ abstract class ApiResource {
 
   protected put<T>(path: string, body: object): Observable<T> {
     return this.http.put<T>(`${this.baseUrl}${path}`, body).pipe(apiCall<T>());
+  }
+
+  protected delete<T>(path: string): Observable<T> {
+    return this.http.delete<T>(`${this.baseUrl}${path}`).pipe(apiCall<T>());
   }
 }
 
@@ -157,6 +169,69 @@ export class UsersApi extends ApiResource {
   verifyPhone(request: PhoneCheckVerifyRequest): Observable<MeDto> {
     return this.post<MeDto>('/me/phone/verify', request);
   }
+
+  /** Sets the profile photo to a completed upload with purpose `avatar` (AUTH-03). */
+  setPhoto(request: SetProfilePhotoRequest): Observable<MeDto> {
+    return this.put<MeDto>('/me/photo', request);
+  }
+
+  removePhoto(): Observable<MeDto> {
+    return this.delete<MeDto>('/me/photo');
+  }
+}
+
+/**
+ * Image uploads, in three steps: `createUpload`, then `upload` the file to
+ * the URL it gives (straight to storage, not through the API), then
+ * `complete`, which answers with the processed, public image.
+ */
+export class MediaApi extends ApiResource {
+  createUpload(request: CreateUploadRequest): Observable<MediaUploadDto> {
+    return this.post<MediaUploadDto>('/media/uploads', request);
+  }
+
+  /**
+   * Sends the file to the signed URL. The URL is usually another host (the
+   * bucket), so this carries no cookies, and only the headers it was signed for.
+   */
+  upload(ticket: MediaUploadDto, file: Blob): Observable<void> {
+    return this.http
+      .put(ticket.url, file, { headers: new HttpHeaders(ticket.headers), responseType: 'text' })
+      .pipe(
+        map(() => undefined),
+        apiCall<void>(UPLOAD_TIMEOUT_MS),
+      );
+  }
+
+  /** Fails with code `upload_missing` if the file hasn't arrived, `not_an_image` if it can't be used. */
+  complete(mediaId: string): Observable<MediaDto> {
+    return this.post<MediaDto>(`/media/${encodeURIComponent(mediaId)}/complete`);
+  }
+}
+
+/** Requests (ASK-01). Reading needs no account; posting does. */
+export class RequestsApi extends ApiResource {
+  /**
+   * Posts a request. Send the same `clientRef` again to retry safely: the API
+   * answers with the request already posted. Fails with `rate-limited` after
+   * 5 in an hour, and with code `content_not_allowed` or `name_required`.
+   */
+  create(request: CreateRequestRequest): Observable<RequestDto> {
+    return this.post<RequestDto>('/requests', request);
+  }
+
+  /** Requests in a locality, newest first. */
+  list(query: ListRequestsQuery): Observable<RequestPageDto> {
+    let params = new HttpParams().set('localityId', query.localityId);
+    if (query.cursor) params = params.set('cursor', query.cursor);
+    if (query.limit) params = params.set('limit', query.limit);
+    return this.get<RequestPageDto>('/requests', params);
+  }
+
+  /** One request. Fails with `not-found` once it has been removed. */
+  byId(id: string): Observable<RequestDto> {
+    return this.get<RequestDto>(`/requests/${encodeURIComponent(id)}`);
+  }
 }
 
 export interface ApiClientOptions {
@@ -173,6 +248,8 @@ export function provideApiClient(options: ApiClientOptions): EnvironmentProvider
     { provide: CatalogApi, useFactory: () => new CatalogApi() },
     { provide: AuthApi, useFactory: () => new AuthApi() },
     { provide: UsersApi, useFactory: () => new UsersApi() },
+    { provide: MediaApi, useFactory: () => new MediaApi() },
+    { provide: RequestsApi, useFactory: () => new RequestsApi() },
   ]);
 }
 

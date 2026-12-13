@@ -87,7 +87,7 @@ describe('ProfilePage', () => {
 
   it('shows the person, how long they have lived here, and where', async () => {
     const { element } = await render(asha);
-    expect(element.querySelector('.avatar')?.textContent?.trim()).toBe('A');
+    expect(element.querySelector('wi-avatar')?.textContent?.trim()).toBe('A');
     expect(element.querySelector('.who h2')?.textContent).toContain('Asha Rao');
     expect(element.querySelector('.who')?.textContent).toContain('In Pune since June 2024');
     expect(element.querySelector('.who')?.textContent).toContain('Lives in Baner, Pune');
@@ -97,7 +97,7 @@ describe('ProfilePage', () => {
     const { element } = await render({ ...asha, displayName: null, bornHere: true, inCitySince: null });
     expect(element.querySelector('.who h2')?.textContent).toContain('Add your name');
     expect(element.querySelector('.who')?.textContent).toContain('Born and raised in Pune');
-    expect(element.querySelector('.avatar ion-icon')).not.toBeNull();
+    expect(element.querySelector('wi-avatar ion-icon')).not.toBeNull();
   });
 
   it('opens Edit profile', async () => {

@@ -90,6 +90,29 @@ export const envSchema = z
       .string()
       .regex(/^v\d+\.\d+$/, 'WHATSAPP_GRAPH_VERSION looks like v23.0')
       .default('v23.0'),
+
+    /**
+     * Where uploaded images are kept. `local`: a folder, with uploads and
+     * downloads served by the API itself (development without Docker). `s3`:
+     * an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO), uploaded to directly.
+     */
+    MEDIA_STORAGE: z.enum(['local', 's3']).default('local'),
+    /** The folder for `local` storage, relative to where the API runs. */
+    MEDIA_LOCAL_DIR: z.string().min(1).default('.data/media'),
+    /**
+     * For `s3`: the public address of processed images, such as a CDN in front of
+     * the bucket. Only the `m/` prefix may be public: `uploads/` holds the raw
+     * files, with their location data, until they are processed.
+     */
+    MEDIA_PUBLIC_BASE_URL: z.union([z.literal(''), z.url()]).default(''),
+    S3_BUCKET: z.string().default(''),
+    /** Only for services other than AWS, such as `https://<account>.r2.cloudflarestorage.com`. */
+    S3_ENDPOINT: z.union([z.literal(''), z.url()]).default(''),
+    /** `true` for MinIO, which serves buckets as paths rather than subdomains. */
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -115,6 +138,17 @@ export const envSchema = z
     }
     if (env.WHATSAPP_TRANSPORT !== 'cloud-api') {
       problem('WHATSAPP_TRANSPORT', 'Production sends phone codes through the WhatsApp Cloud API');
+    }
+    if (env.MEDIA_STORAGE !== 's3') {
+      problem('MEDIA_STORAGE', 'Production keeps images in S3-compatible storage');
+    }
+  })
+  .superRefine((env, ctx) => {
+    if (env.MEDIA_STORAGE !== 's3') return;
+    for (const name of ['S3_BUCKET', 'MEDIA_PUBLIC_BASE_URL'] as const) {
+      if (!env[name]) {
+        ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required for s3` });
+      }
     }
   })
   .superRefine((env, ctx) => {

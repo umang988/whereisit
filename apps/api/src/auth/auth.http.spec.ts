@@ -140,6 +140,7 @@ describe('Auth over HTTP', () => {
         id: expect.any(String),
         email,
         displayName: null,
+        photoUrl: null,
         roles: ['user'],
         homeArea: null,
         inCitySince: null,

@@ -3,9 +3,11 @@ import {
   add,
   alertCircleOutline,
   callOutline,
+  cameraOutline,
   chatbubblesOutline,
   checkmark,
   chevronDown,
+  closeOutline,
   cloudOfflineOutline,
   createOutline,
   documentTextOutline,
@@ -25,6 +27,9 @@ import {
   phonePortraitOutline,
   searchOutline,
   shieldCheckmarkOutline,
+  timeOutline,
+  trashOutline,
+  walletOutline,
 } from 'ionicons/icons';
 
 /** Icons used by name in templates. Only these are bundled. */
@@ -33,9 +38,11 @@ export function registerIcons(): void {
     add,
     alertCircleOutline,
     callOutline,
+    cameraOutline,
     chatbubblesOutline,
     checkmark,
     chevronDown,
+    closeOutline,
     cloudOfflineOutline,
     createOutline,
     documentTextOutline,
@@ -55,5 +62,8 @@ export function registerIcons(): void {
     phonePortraitOutline,
     searchOutline,
     shieldCheckmarkOutline,
+    timeOutline,
+    trashOutline,
+    walletOutline,
   });
 }

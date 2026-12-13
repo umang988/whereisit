@@ -1,0 +1,160 @@
+.form {
+  padding: var(--wi-space-4) var(--wi-space-4) 0;
+}
+
+.field + .field {
+  margin-top: var(--wi-space-3);
+}
+
+.what {
+  font-size: var(--wi-font-size-lg);
+}
+
+.field-error {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-danger);
+  font-size: var(--wi-font-size-sm);
+
+  // Stays in the page while empty, so screen readers announce the message when it appears.
+  &:empty {
+    margin: 0;
+  }
+
+  &.inset {
+    margin-inline: var(--wi-space-4);
+  }
+}
+
+.choices {
+  margin-top: var(--wi-space-4);
+  margin-bottom: 0;
+}
+
+.note {
+  margin: var(--wi-space-2) var(--wi-space-4) 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+}
+
+.section {
+  padding: 0 var(--wi-space-4);
+  margin-top: var(--wi-space-6);
+
+  h2 {
+    margin: 0 0 var(--wi-space-2);
+    font-size: var(--wi-font-size-md);
+    font-weight: var(--wi-font-weight-bold);
+  }
+}
+
+ion-segment-button {
+  min-height: var(--wi-touch-target);
+}
+
+.extras {
+  margin-bottom: var(--wi-space-6);
+}
+
+.photo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wi-space-3);
+}
+
+// Room for the floating label of the budget field below.
+.photo,
+.budget {
+  margin-bottom: var(--wi-space-4);
+}
+
+.photo-preview,
+.photo-placeholder {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--wi-radius-md);
+  background: var(--wi-color-surface-community);
+}
+
+.photo-preview {
+  object-fit: cover;
+}
+
+.photo-placeholder {
+  display: grid;
+  place-items: center;
+}
+
+.photo-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.photo-status {
+  display: flex;
+  align-items: center;
+  gap: var(--wi-space-2);
+  margin: var(--wi-space-2) 0 var(--wi-space-1);
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+
+  &:empty {
+    margin: 0;
+  }
+
+  ion-spinner {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.budget {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wi-space-2);
+
+  ion-input {
+    flex: 1;
+  }
+
+  ion-button {
+    margin-top: var(--wi-space-4);
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wi-space-2);
+  margin-top: var(--wi-space-3);
+
+  &:empty {
+    display: none;
+  }
+
+  ion-button {
+    margin: 0;
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.post {
+  padding: var(--wi-space-2) var(--wi-space-4) var(--wi-space-3);
+  border-top: 1px solid var(--wi-color-border);
+  background: var(--wi-color-surface);
+
+  ion-button {
+    margin: 0;
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.public-note {
+  margin: 0 0 var(--wi-space-2);
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+  text-align: center;
+}

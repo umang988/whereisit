@@ -4,6 +4,7 @@ import { ModalController } from '@ionic/angular/modal-controller';
 import type { MeDto } from '@whereisit/shared-models';
 import { asha } from '../testing/fixtures';
 import { AuthGate } from './auth-gate';
+import { NameStepModal } from './name-step-modal';
 import { PhoneCheckModal } from './phone-check-modal';
 import { Session } from './session';
 import { SignInModal } from './sign-in-modal';
@@ -103,5 +104,30 @@ describe('AuthGate', () => {
     const { gate, modals } = setUp(null);
     await expect(gate.requireVerifiedPhone('suggest')).resolves.toBe(false);
     expect(modals.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a named person post without asking anything', async () => {
+    const { gate, modals } = setUp(asha);
+    await expect(gate.requireName('post')).resolves.toBe(true);
+    expect(modals.create).not.toHaveBeenCalled();
+  });
+
+  it('asks for a name before the first post when there is none', async () => {
+    const { gate, session, modals } = setUp({ ...asha, displayName: null }, () =>
+      session.become(asha),
+    );
+    await expect(gate.requireName('post')).resolves.toBe(true);
+    expect(modals.create).toHaveBeenCalledWith({ component: NameStepModal, componentProps: {} });
+  });
+
+  it('asks for sign-in, then a name, and stops if the name step is closed', async () => {
+    const { gate, session, modals } = setUp(null, (component) => {
+      if (component === SignInModal) session.become({ ...asha, displayName: null });
+    });
+    await expect(gate.requireName('post')).resolves.toBe(false);
+    expect(modals.create.mock.calls.map(([options]) => options.component)).toEqual([
+      SignInModal,
+      NameStepModal,
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import { IonTabBar } from '@ionic/angular/ion-tab-bar';
 import { IonTabButton } from '@ionic/angular/ion-tab-button';
 import { IonTabs } from '@ionic/angular/ion-tabs';
 import { MESSAGES } from '../i18n/messages';
+import { KeyboardState } from '../ui/keyboard-state';
 
 /** The five bottom tabs (docs/design/UX.md §2). Ask sits in the centre and stands out. */
 @Component({
@@ -12,7 +13,12 @@ import { MESSAGES } from '../i18n/messages';
   imports: [IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs],
   template: `
     <ion-tabs>
-      <ion-tab-bar id="tab-bar" slot="bottom" [attr.aria-label]="m.tabs.label">
+      <ion-tab-bar
+        id="tab-bar"
+        slot="bottom"
+        [class.keyboard-open]="keyboardOpen()"
+        [attr.aria-label]="m.tabs.label"
+      >
         <ion-tab-button tab="home">
           <ion-icon name="home-outline" aria-hidden="true" />
           <ion-label>{{ m.tabs.home }}</ion-label>
@@ -37,6 +43,10 @@ import { MESSAGES } from '../i18n/messages';
     </ion-tabs>
   `,
   styles: `
+    /* While typing, the form gets the screen; the tabs come back with the keyboard gone. */
+    ion-tab-bar.keyboard-open {
+      display: none !important;
+    }
     ion-tab-button {
       min-height: var(--wi-touch-target);
     }
@@ -58,4 +68,5 @@ import { MESSAGES } from '../i18n/messages';
 })
 export class TabsPage {
   protected readonly m = inject(MESSAGES);
+  protected readonly keyboardOpen = inject(KeyboardState).open;
 }

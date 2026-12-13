@@ -28,6 +28,12 @@ export const appRoutes: Route[] = [
     data: { doc: 'guidelines' },
   },
   {
+    // Outside the tabs and the area guard: links to a request open from anywhere.
+    path: 'requests/:id',
+    loadComponent: () =>
+      import('./requests/request-detail-page').then((m) => m.RequestDetailPage),
+  },
+  {
     path: '',
     canActivate: [areaRequiredGuard],
     loadComponent: () => import('./tabs/tabs-page').then((m) => m.TabsPage),

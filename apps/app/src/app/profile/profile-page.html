@@ -25,13 +25,7 @@
     @case ('signed-in') {
       @if (session.user(); as user) {
         <section class="me">
-          <div class="avatar" aria-hidden="true">
-            @if (initial()) {
-              {{ initial() }}
-            } @else {
-              <ion-icon name="person-circle-outline" />
-            }
-          </div>
+          <wi-avatar [name]="user.displayName" [photoUrl]="user.photoUrl" [size]="56" />
           <div class="who">
             <h2>{{ user.displayName || m.profile.noName }}</h2>
             @if (tenure()) {

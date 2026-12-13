@@ -7,6 +7,7 @@ import { validateEnv } from '../config/env';
 import type { Database } from '../db/database';
 import { users } from '../db/schema';
 import { GeoService } from '../geo/geo.service';
+import { testMediaService } from '../test/test-media';
 import { connectTestDatabase } from '../test/test-database';
 import { UsersService } from './users.service';
 
@@ -20,7 +21,7 @@ describe('UsersService (database)', () => {
     ({ pool, db } = connectTestDatabase());
     const geo = new GeoService(db);
     const env = validateEnv({ NODE_ENV: 'test', DATABASE_URL: inject('databaseUrl') });
-    service = new UsersService(db, env, geo);
+    service = new UsersService(db, env, geo, testMediaService(db));
     [baner] = (await geo.listLocalities('pune')).filter((l) => l.slug === 'baner');
   });
 

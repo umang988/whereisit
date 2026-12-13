@@ -26,23 +26,6 @@
   margin: var(--wi-space-6) var(--wi-space-4) var(--wi-space-2);
 }
 
-.avatar {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: var(--wi-radius-pill);
-  background: var(--ion-color-primary);
-  color: var(--ion-color-primary-contrast);
-  font-size: var(--wi-font-size-2xl);
-  font-weight: var(--wi-font-weight-bold);
-
-  ion-icon {
-    font-size: 40px;
-  }
-}
-
 .who {
   min-width: 0;
 

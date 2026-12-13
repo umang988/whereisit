@@ -1,7 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { boolean, date, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  type AnyPgColumn,
+  boolean,
+  date,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { id, timestamps } from './columns';
 import { cities, localities } from './geo';
+import { media } from './media';
 
 /** Same values as `USER_ROLES` in shared-models (a test checks they match). */
 export const userRole = pgEnum('user_role', ['user', 'vendor_owner', 'moderator', 'admin']);
@@ -31,6 +41,8 @@ export const users = pgTable('users', {
   inCitySince: date('in_city_since'),
   /** Born and raised in their home city. */
   bornHere: boolean('born_here').notNull().default(false),
+  /** The profile photo: a ready image with purpose `avatar`. */
+  photoMediaId: uuid('photo_media_id').references((): AnyPgColumn => media.id),
 
   // Phone check (AUTH-08). One account per phone: the hash is unique.
   /** The E.164 number, encrypted with FieldCipher. Read only to show its owner a masked copy. */

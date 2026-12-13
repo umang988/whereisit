@@ -11,11 +11,21 @@ import type { MeDto } from '@whereisit/shared-models';
 import { Session } from '../auth/session';
 import { MESSAGES } from '../i18n/messages';
 import { ProfileForm } from './profile-form';
+import { ProfilePhoto } from './profile-photo';
 
-/** Name, home area and time in the city (AUTH-03). */
+/** Photo, name, home area and time in the city (AUTH-03). */
 @Component({
   selector: 'wi-edit-profile-page',
-  imports: [IonBackButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar, ProfileForm],
+  imports: [
+    IonBackButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonTitle,
+    IonToolbar,
+    ProfileForm,
+    ProfilePhoto,
+  ],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -27,6 +37,7 @@ import { ProfileForm } from './profile-form';
     </ion-header>
     <ion-content class="ion-padding">
       @if (session.user(); as user) {
+        <wi-profile-photo />
         <wi-profile-form
           [user]="user"
           [submitLabel]="m.profileForm.save"

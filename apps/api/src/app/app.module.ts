@@ -7,6 +7,8 @@ import type { Env } from '../config/env';
 import { DatabaseModule } from '../db/database.module';
 import { GeoModule } from '../geo/geo.module';
 import { HealthModule } from '../health/health.module';
+import { MediaModule } from '../media/media.module';
+import { RequestsModule } from '../requests/requests.module';
 import { UsersModule } from '../users/users.module';
 
 @Module({})
@@ -23,6 +25,8 @@ export class AppModule {
         HealthModule,
         GeoModule,
         CatalogModule,
+        MediaModule,
+        RequestsModule,
       ],
     };
   }

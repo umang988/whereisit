@@ -13,7 +13,8 @@ import { DeviceLocation, type DevicePosition } from './device-location';
 import { KEY_VALUE_STORAGE } from './key-value-storage';
 
 interface Options {
-  mode?: 'first-run' | 'change';
+  mode?: 'first-run' | 'change' | 'pick';
+  pickFor?: 'home' | 'request';
   next?: string;
   position?: DevicePosition;
 }
@@ -44,6 +45,7 @@ async function render(options: Options = {}) {
   const fixture = TestBed.createComponent(AreaPickerPage);
   fixture.componentRef.setInput('mode', options.mode ?? 'first-run');
   if (options.next) fixture.componentRef.setInput('next', options.next);
+  if (options.pickFor) fixture.componentRef.setInput('pickFor', options.pickFor);
   await stable(fixture);
   return { fixture, nav, storage, element: fixture.nativeElement as HTMLElement };
 }
@@ -115,5 +117,12 @@ describe('AreaPickerPage', () => {
     searchbar.dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'kothrud' } }));
     await stable(fixture);
     expect(element.textContent).toContain('No area matches "kothrud".');
+  });
+
+  it('asks where to ask, when picking the area of a request', async () => {
+    const { element } = await render({ mode: 'pick', pickFor: 'request' });
+    expect(element.querySelector('ion-title')?.textContent).toContain('Where do you need it?');
+    expect(element.textContent).toContain('Which area should we ask in?');
+    expect(element.textContent).toContain('People who live near this area see your request.');
   });
 });

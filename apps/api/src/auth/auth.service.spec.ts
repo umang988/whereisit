@@ -16,6 +16,7 @@ import {
 } from '../test/fake-identity-providers';
 import { RecordingEmailSender } from '../test/recording-email-sender';
 import { GeoService } from '../geo/geo.service';
+import { testMediaService } from '../test/test-media';
 import { connectTestDatabase } from '../test/test-database';
 import { UsersService } from '../users/users.service';
 import { AccessTokens } from './access-tokens';
@@ -85,7 +86,7 @@ describe('Auth (database)', () => {
     accessTokens = new AccessTokens(env);
     auth = new AuthService(
       db,
-      new UsersService(db, env, new GeoService(db)),
+      new UsersService(db, env, new GeoService(db), testMediaService(db)),
       emailCodes,
       new IdTokenVerifier(env, providers.keys),
       refreshTokens,
@@ -139,6 +140,7 @@ describe('Auth (database)', () => {
         id: expect.any(String),
         email,
         displayName: null,
+        photoUrl: null,
         roles: ['user'],
         homeArea: null,
         inCitySince: null,

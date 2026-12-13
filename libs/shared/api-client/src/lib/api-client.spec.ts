@@ -3,7 +3,16 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import type { CityDto, LocalityDto, MeDto } from '@whereisit/shared-models';
 import { firstValueFrom, TimeoutError } from 'rxjs';
-import { AuthApi, CatalogApi, GeoApi, HealthApi, provideApiClient, UsersApi } from './api-client';
+import {
+  AuthApi,
+  CatalogApi,
+  GeoApi,
+  HealthApi,
+  MediaApi,
+  provideApiClient,
+  RequestsApi,
+  UsersApi,
+} from './api-client';
 import { ApiError, apiErrorKind, toApiError } from './api-error';
 
 /** A published terms version, as the app sends it. */
@@ -38,6 +47,8 @@ function setUp(baseUrl = '/api') {
     health: TestBed.inject(HealthApi),
     auth: TestBed.inject(AuthApi),
     users: TestBed.inject(UsersApi),
+    media: TestBed.inject(MediaApi),
+    requests: TestBed.inject(RequestsApi),
     http: controller,
   };
 }
@@ -114,6 +125,7 @@ describe('AuthApi and UsersApi', () => {
       id: 'u1',
       email: 'a@example.com',
       displayName: null,
+      photoUrl: null,
       roles: ['user'],
       homeArea: null,
       inCitySince: null,
@@ -206,6 +218,104 @@ describe('AuthApi and UsersApi', () => {
       );
     const error = await result.catch((e: unknown) => e);
     expect(error).toMatchObject({ kind: 'invalid', code: 'code_wrong', body: { attemptsLeft: 4 } });
+  });
+});
+
+describe('MediaApi', () => {
+  const ticket = {
+    mediaId: '01936f6c-0000-7000-8000-0000000000d1',
+    url: 'https://media.s3.ap-south-1.amazonaws.com/uploads/01936f6c?X-Amz-Signature=abc',
+    headers: { 'content-type': 'image/jpeg' },
+    expiresAt: '2026-12-13T10:10:00.000Z',
+  };
+
+  it('asks for an upload, sends the file to the signed URL, and completes it', async () => {
+    const { media, http } = setUp();
+    const created = firstValueFrom(
+      media.createUpload({ purpose: 'request_photo', contentType: 'image/jpeg', byteSize: 3 }),
+    );
+    const createCall = http.expectOne({ method: 'POST', url: '/api/media/uploads' });
+    expect(createCall.request.body).toEqual({
+      purpose: 'request_photo',
+      contentType: 'image/jpeg',
+      byteSize: 3,
+    });
+    createCall.flush(ticket);
+    expect(await created).toEqual(ticket);
+
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    const uploaded = firstValueFrom(media.upload(ticket, file));
+    const put = http.expectOne({ method: 'PUT', url: ticket.url });
+    expect(put.request.body).toBe(file);
+    expect(put.request.headers.get('content-type')).toBe('image/jpeg');
+    expect(put.request.withCredentials).toBe(false);
+    put.flush('');
+    await expect(uploaded).resolves.toBeUndefined();
+
+    const done = firstValueFrom(media.complete(ticket.mediaId));
+    http
+      .expectOne({ method: 'POST', url: `/api/media/${ticket.mediaId}/complete` })
+      .flush({ id: ticket.mediaId, url: '/m/x.webp', width: 4, height: 3 });
+    expect(await done).toMatchObject({ width: 4 });
+  });
+
+  it('reports a refused upload as an ApiError', async () => {
+    const { media, http } = setUp();
+    const uploaded = firstValueFrom(media.upload(ticket, new Blob(['x'])));
+    http.expectOne(ticket.url).flush('<Error/>', { status: 403, statusText: 'Forbidden' });
+    await expect(uploaded).rejects.toMatchObject({ kind: 'forbidden', status: 403 });
+  });
+});
+
+describe('RequestsApi', () => {
+  it('posts a request', async () => {
+    const { requests, http } = setUp();
+    const draft = {
+      clientRef: '01936f6c-0000-7000-8000-0000000000c1',
+      title: 'Tailor who can alter a blazer',
+      localityId: baner.id,
+      urgency: 'today' as const,
+    };
+    const posted = firstValueFrom(requests.create(draft));
+    const call = http.expectOne({ method: 'POST', url: '/api/requests' });
+    expect(call.request.body).toEqual(draft);
+    call.flush({ id: 'r1' });
+    expect(await posted).toEqual({ id: 'r1' });
+  });
+
+  it('lists a locality page by page, and reads one request', async () => {
+    const { requests, http } = setUp();
+    const first = firstValueFrom(requests.list({ localityId: baner.id }));
+    http
+      .expectOne((r) => r.url === '/api/requests' && r.params.toString() === `localityId=${baner.id}`)
+      .flush({ items: [], nextCursor: null });
+    expect(await first).toEqual({ items: [], nextCursor: null });
+
+    const next = firstValueFrom(requests.list({ localityId: baner.id, cursor: 'c9', limit: 10 }));
+    const call = http.expectOne((r) => r.url === '/api/requests');
+    expect(call.request.params.get('cursor')).toBe('c9');
+    expect(call.request.params.get('limit')).toBe('10');
+    call.flush({ items: [], nextCursor: null });
+    await next;
+
+    const one = firstValueFrom(requests.byId('r 1'));
+    http.expectOne({ method: 'GET', url: '/api/requests/r%201' }).flush({ id: 'r 1' });
+    expect(await one).toEqual({ id: 'r 1' });
+  });
+});
+
+describe('UsersApi profile photo', () => {
+  it('sets and removes the photo', async () => {
+    const { users, http } = setUp();
+    const set = firstValueFrom(users.setPhoto({ mediaId: 'm1' }));
+    const put = http.expectOne({ method: 'PUT', url: '/api/me/photo' });
+    expect(put.request.body).toEqual({ mediaId: 'm1' });
+    put.flush({ photoUrl: '/m/m1.webp' });
+    await set;
+
+    const removed = firstValueFrom(users.removePhoto());
+    http.expectOne({ method: 'DELETE', url: '/api/me/photo' }).flush({ photoUrl: null });
+    expect(await removed).toEqual({ photoUrl: null });
   });
 });
 

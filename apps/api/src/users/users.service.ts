@@ -1,14 +1,16 @@
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
-import type { MeDto, updateProfileSchema, ValidationErrorDto } from '@whereisit/shared-models';
-import { and, eq, isNull } from 'drizzle-orm';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { MeDto, PersonDto, updateProfileSchema } from '@whereisit/shared-models';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { phoneHash } from '../auth/hashing';
+import { invalidField } from '../common/api-errors';
 import { FieldCipher } from '../common/field-cipher';
 import { maskPhone } from '../common/phone';
 import { ENV, type Env } from '../config/env';
 import { DB, type Database, type Executor, isUniqueViolation } from '../db/database';
 import { type User, users } from '../db/schema';
 import { GeoService } from '../geo/geo.service';
+import { MediaService } from '../media/media.service';
 
 export interface NewUser {
   /** A verified address, or null. */
@@ -30,6 +32,7 @@ export class UsersService {
     @Inject(DB) private readonly db: Database,
     @Inject(ENV) private readonly env: Env,
     private readonly geo: GeoService,
+    private readonly media: MediaService,
   ) {
     this.cipher = new FieldCipher(env.FIELD_ENCRYPTION_KEY);
   }
@@ -122,6 +125,72 @@ export class UsersService {
     }
   }
 
+  /**
+   * Sets the profile photo (AUTH-03) to an uploaded, completed image. The
+   * previous photo is unpublished. Undefined when the account doesn't exist.
+   */
+  async setPhoto(userId: string, mediaId: string): Promise<User | undefined> {
+    const user = await this.findById(userId);
+    if (!user || user.photoMediaId === mediaId) return user;
+    const attached = await this.media.attach(mediaId, userId, 'avatar');
+    if (!attached) throw invalidField('mediaId', 'Upload the photo again');
+    const [updated] = await this.db
+      .update(users)
+      .set({ photoMediaId: mediaId })
+      .where(eq(users.id, userId))
+      .returning();
+    if (user.photoMediaId) await this.media.discard(user.photoMediaId);
+    return updated;
+  }
+
+  /** Removes the profile photo and unpublishes it. */
+  async removePhoto(userId: string): Promise<User | undefined> {
+    const user = await this.findById(userId);
+    if (!user?.photoMediaId) return user;
+    const [updated] = await this.db
+      .update(users)
+      .set({ photoMediaId: null })
+      .where(eq(users.id, userId))
+      .returning();
+    await this.media.discard(user.photoMediaId);
+    return updated;
+  }
+
+  /**
+   * People as others see them, by id: name, photo and time in their home
+   * city (PersonDto). Never their locality, email or phone.
+   */
+  async people(ids: readonly string[]): Promise<Map<string, PersonDto>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: users.id,
+        displayName: users.displayName,
+        photoMediaId: users.photoMediaId,
+        homeCityId: users.homeCityId,
+        inCitySince: users.inCitySince,
+        bornHere: users.bornHere,
+      })
+      .from(users)
+      .where(inArray(users.id, unique));
+    const cityNames = await this.geo.cityNames(rows.flatMap((r) => r.homeCityId ?? []));
+    const photos = await this.media.findReady(rows.flatMap((r) => r.photoMediaId ?? []));
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          id: row.id,
+          displayName: row.displayName,
+          photoUrl: (row.photoMediaId && photos.get(row.photoMediaId)?.url) || null,
+          homeCity: (row.homeCityId && cityNames.get(row.homeCityId)) || null,
+          inCitySince: row.inCitySince ? row.inCitySince.slice(0, 7) : null,
+          bornHere: row.bornHere,
+        },
+      ]),
+    );
+  }
+
   /** True when this is the account's verified phone. */
   hasPhone(user: User, e164: string): boolean {
     return (
@@ -135,6 +204,9 @@ export class UsersService {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
+      photoUrl: user.photoMediaId
+        ? ((await this.media.findReady([user.photoMediaId])).get(user.photoMediaId)?.url ?? null)
+        : null,
       roles: user.roles,
       homeArea: user.homeLocalityId ? await this.geo.findArea(user.homeLocalityId) : null,
       inCitySince: user.inCitySince ? user.inCitySince.slice(0, 7) : null,
@@ -158,14 +230,4 @@ export class UsersService {
       return '+91 ••••• ••••';
     }
   }
-}
-
-/** A 400 in the same shape as the validation pipe's, for checks that need the database. */
-function invalidField(path: string, message: string): BadRequestException {
-  const body: ValidationErrorDto = {
-    statusCode: 400,
-    message: 'Some of the request values are not valid.',
-    issues: [{ path, message }],
-  };
-  return new BadRequestException(body);
 }
