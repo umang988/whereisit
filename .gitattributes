@@ -1,0 +1,20 @@
+# Keep LF in every checkout (Prettier expects LF), whatever core.autocrlf says.
+* text=auto eol=lf
+
+# Windows scripts need CRLF (for example Android's gradlew.bat once it is added).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files: never convert.
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.jar binary
+*.keystore binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
