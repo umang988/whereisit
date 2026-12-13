@@ -6,12 +6,12 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | ID | Story | Pri | Pts | Status | Release | Sprint |
 |---|---|---|---|---|---|---|
 | FND-01 | Nx monorepo, lint/test/build CI, dev/staging environments | Must | 5 | Done (S01; staging comes with deployment) | R1 | S1 |
-| FND-02 | Design tokens mapped to Ionic, base components, light/dark | Must | 5 | Idea | R1 | S1 |
-| FND-03 | NestJS API skeleton, Postgres+PostGIS, migrations, generated OpenAPI client | Must | 5 | In progress (S01 done; typed client in S02) | R1 | S1 |
+| FND-02 | Design tokens mapped to Ionic, base components, light/dark | Must | 5 | Done (S02; colour and type values are placeholders until the visual identity is set) | R1 | S1 |
+| FND-03 | NestJS API skeleton, Postgres+PostGIS, migrations, generated OpenAPI client | Must | 5 | Done (S01 API; S02 typed client built on the shared DTOs instead of generated from OpenAPI, see S02 log) | R1 | S1 |
 | FND-04 | Seed launch city, localities (polygons), categories and synonyms | Must | 3 | In progress (dev seed done; real polygons when the launch city is chosen) | R1 | S1 |
-| FND-05 | Capacitor Android and iOS builds on real devices, deep links | Must | 3 | Idea | R1 | S1 |
+| FND-05 | Capacitor Android and iOS builds on real devices, deep links | Must | 3 | In progress (S02: projects and `whereisit://` deep links done; device builds need a JDK and emulator, and a Mac for iOS; https links need the domain) | R1 | S1 |
 | FND-06 | Sentry, structured logs, analytics event pipeline | Must | 3 | Idea | R1 | S1 |
-| AUTH-01 | Browse without an account; city and locality picker | Must | 3 | Idea | R1 | S1 |
+| AUTH-01 | Browse without an account; city and locality picker | Must | 3 | Done (S02) | R1 | S1 |
 | AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | Idea | R1 | S2 |
 | AUTH-06 | Sign in with an email code | Must | 3 | Idea | R1 | S2 |
 | AUTH-07 | Sessions with rotating refresh tokens; account linking | Must | 3 | Idea | R1 | S2 |

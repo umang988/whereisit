@@ -1,0 +1,27 @@
+// WhereIsIt design tokens: CSS custom properties (`--wi-*`) and their mapping onto Ionic.
+// Apps load this after Ionic's CSS:  @use 'wi-tokens';
+// Components reference tokens, never raw colours, so a rebrand is a change to _palette.scss.
+
+@use 'palette';
+@use 'scale';
+@use 'ionic';
+
+:root {
+  color-scheme: light dark;
+  @include scale.custom-properties;
+  @include palette.custom-properties(palette.$light);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    @include palette.custom-properties(palette.$dark);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    @include scale.reduced-motion;
+  }
+}
+
+@include ionic.theme;

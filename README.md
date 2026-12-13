@@ -6,10 +6,12 @@ Ask people nearby where to find things and services in a new city. Product and p
 
 | Path | What it is |
 |---|---|
-| `apps/app` | Ionic Angular client for web, Android and iOS (shell from session S02) |
+| `apps/app` | Ionic Angular client for web, Android (`android/`) and iOS (`ios/`), built with Capacitor |
 | `apps/console` | Angular web console: business portal and admin |
 | `apps/api` | NestJS API, Drizzle ORM, PostgreSQL + PostGIS |
 | `libs/shared/models` | Types and Zod schemas shared by all projects |
+| `libs/shared/api-client` | Typed Angular client for the API (`@whereisit/api-client`) |
+| `libs/ui/tokens` | Design tokens (`--wi-*` CSS custom properties) mapped onto Ionic; placeholder values until the visual identity is set |
 
 ## Setup
 
@@ -23,7 +25,7 @@ cp .env.example .env
 ### Local database (pick one)
 
 - **Docker:** `docker compose up -d db`, then set `DB_POOL_MAX=10` in `.env`.
-- **No Docker:** `npm run db:dev` in its own terminal. It runs PGlite (Postgres compiled to WebAssembly) with PostGIS and keeps data in `.data/pglite`. PostGIS in PGlite is experimental: fine for development, never for production. Keep `DB_POOL_MAX=1`.
+- **No Docker:** `npm run db:dev` in its own terminal. It runs PGlite (Postgres compiled to WebAssembly) with PostGIS and keeps data in `.data/pglite`. PostGIS in PGlite is experimental: fine for development, never for production. Keep `DB_POOL_MAX=1`. If another Postgres already uses port 5432, set `DEV_DB_PORT=5433` for `db:dev` and use port 5433 in `DATABASE_URL`.
 
 Then create the tables and load development data (a stand-in city, Pune, until the launch city is chosen):
 
@@ -36,9 +38,27 @@ npm run db:seed
 
 ```bash
 npm run start:api       # http://localhost:3000/api/health
-npm run start:app       # http://localhost:4200 (proxies /api to the API)
+npm run start:app       # http://localhost:4200 (also starts the API; proxies /api to it)
 npm run start:console   # http://localhost:4300
 ```
+
+The API's port is `API_PORT`, not `PORT`: Nx loads `.env` into every task, and Angular's dev server would take `PORT` for itself.
+
+### Android and iOS
+
+The native projects live in `apps/app/android` and `apps/app/ios` and are committed. Capacitor commands run from `apps/app` (the Nx targets do this for you).
+
+```bash
+npm run app:android                 # build, sync and run on a connected device or emulator
+npx nx run app:cap-open-android     # open in Android Studio
+npm run app:sync                    # build and sync both platforms (macOS: iOS needs it)
+npx nx run app:cap-sync-android     # build and sync Android only (Windows)
+```
+
+- **Android** needs Android Studio (it brings the JDK, the emulator and system images) and an emulator or a device with USB debugging.
+- **iOS** needs macOS and Xcode. Run `npm run app:sync` on the Mac first: Capacitor links its Swift packages with symlinks, which Windows can't create, so the iOS project is only complete after a sync on macOS. Then `npx nx run app:cap-open-ios`.
+- **Live reload on a device:** run `npx nx serve app --host 0.0.0.0`, set `CAP_SERVER_URL` to the dev server as the device sees it (Android emulator: `http://10.0.2.2:4200`), then `npm run app:android`. The app then loads from the dev server and reaches the API through its proxy.
+- **Deep links:** `whereisit://<path>` opens the app at that path, for example `adb shell am start -a android.intent.action.VIEW -d "whereisit://explore"`. https App Links and Universal Links are added once the domain is chosen.
 
 ## Checks
 

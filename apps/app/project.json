@@ -5,6 +5,15 @@
   "prefix": "wi",
   "sourceRoot": "apps/app/src",
   "tags": ["scope:app", "type:app"],
+  "implicitDependencies": ["ui-tokens"],
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "!{projectRoot}/android/**/*",
+      "!{projectRoot}/ios/**/*",
+      "sharedGlobals"
+    ]
+  },
   "targets": {
     "build": {
       "executor": "@angular/build:application",
@@ -21,15 +30,18 @@
             "input": "apps/app/public"
           }
         ],
-        "styles": ["apps/app/src/styles.scss"]
+        "styles": ["apps/app/src/styles.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/ui/tokens/src"]
+        }
       },
       "configurations": {
         "production": {
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
-              "maximumError": "1mb"
+              "maximumWarning": "600kb",
+              "maximumError": "800kb"
             },
             {
               "type": "anyComponentStyle",
@@ -85,6 +97,44 @@
         "port": 4200,
         "staticFilePath": "dist/apps/app/browser",
         "spa": true
+      }
+    },
+    "cap-sync": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx cap sync",
+        "cwd": "apps/app"
+      },
+      "dependsOn": ["build"]
+    },
+    "cap-sync-android": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "npx cap sync android",
+        "cwd": "apps/app"
+      }
+    },
+    "cap-open-android": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx cap open android",
+        "cwd": "apps/app"
+      }
+    },
+    "cap-run-android": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx cap run android",
+        "cwd": "apps/app"
+      },
+      "dependsOn": ["build"]
+    },
+    "cap-open-ios": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx cap open ios",
+        "cwd": "apps/app"
       }
     }
   }

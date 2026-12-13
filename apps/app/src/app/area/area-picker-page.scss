@@ -1,0 +1,52 @@
+.intro {
+  padding: var(--wi-space-4) var(--wi-space-4) 0;
+
+  h2 {
+    margin: var(--wi-space-6) 0 var(--wi-space-2);
+    font-size: var(--wi-font-size-xl);
+    font-weight: var(--wi-font-weight-bold);
+    line-height: var(--wi-line-height-tight);
+  }
+
+  h2:first-child {
+    margin-top: var(--wi-space-2);
+  }
+}
+
+.city {
+  display: flex;
+  align-items: center;
+  gap: var(--wi-space-2);
+  margin: 0;
+  font-weight: var(--wi-font-weight-medium);
+
+  ion-button {
+    margin-inline-start: auto;
+  }
+}
+
+.muted {
+  margin: 0;
+  color: var(--wi-color-text-muted);
+}
+
+.small {
+  margin-top: var(--wi-space-2);
+  font-size: var(--wi-font-size-sm);
+}
+
+.locate {
+  margin: var(--wi-space-4) 0 0;
+  min-height: var(--wi-touch-target);
+}
+
+.locate-status {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-text);
+  font-weight: var(--wi-font-weight-medium);
+
+  // Stays rendered while empty, so screen readers announce the message when it appears.
+  &:empty {
+    margin: 0;
+  }
+}

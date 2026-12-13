@@ -1,0 +1,65 @@
+// Spacing, type, touch targets, radius, elevation and motion (docs/design/UX.md §7).
+// The typeface is a placeholder system stack; the final family must support Devanagari (R3).
+
+@use 'sass:math';
+
+// Modular type scale: major second (1.125) from a 16 px base. Gentle steps suit small screens.
+$type-ratio: 1.125;
+$type-steps: (
+  'sm': -1,
+  'md': 0,
+  'lg': 1,
+  'xl': 2,
+  '2xl': 3,
+  '3xl': 4,
+);
+
+@function type-size($step) {
+  @return math.div(math.round(math.pow($type-ratio, $step) * 1000), 1000) * 1rem;
+}
+
+@mixin custom-properties {
+  // Spacing on a 4 px base
+  --wi-space-1: 4px;
+  --wi-space-2: 8px;
+  --wi-space-3: 12px;
+  --wi-space-4: 16px;
+  --wi-space-6: 24px;
+  --wi-space-8: 32px;
+  --wi-space-12: 48px;
+
+  // Type
+  --wi-font-family:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  @each $name, $step in $type-steps {
+    --wi-font-size-#{$name}: #{type-size($step)};
+  }
+  --wi-font-weight-regular: 400;
+  --wi-font-weight-medium: 500;
+  --wi-font-weight-bold: 600;
+  // Indic scripts need more line height than Latin; raise body to 1.6 when Hindi arrives.
+  --wi-line-height-body: 1.5;
+  --wi-line-height-tight: 1.25;
+
+  // Touch targets: 48 dp on Android, 44 pt on iOS. We use the larger everywhere.
+  --wi-touch-target: 48px;
+
+  // Radius and elevation: three levels each, to show hierarchy
+  // (community card, business card, sheet), not applied uniformly.
+  --wi-radius-sm: 8px;
+  --wi-radius-md: 12px;
+  --wi-radius-lg: 20px;
+  --wi-radius-pill: 999px;
+  --wi-elevation-1: 0 1px 2px rgb(0 0 0 / 0.12);
+  --wi-elevation-2: 0 2px 8px rgb(0 0 0 / 0.14);
+  --wi-elevation-3: 0 8px 24px rgb(0 0 0 / 0.18);
+
+  // Motion
+  --wi-duration-fast: 120ms;
+  --wi-duration-base: 200ms;
+}
+
+@mixin reduced-motion {
+  --wi-duration-fast: 0ms;
+  --wi-duration-base: 0ms;
+}

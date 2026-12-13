@@ -10,7 +10,7 @@ async function bootstrap() {
   const env = validateEnv(process.env);
   const app = await NestFactory.create(AppModule.forRoot(env));
   configureApp(app, env);
-  await app.listen(env.PORT);
+  await app.listen(env.API_PORT);
   // Set when Nx waits for this server to be ready
   if (process.env.NX_READY_SIGNAL_SOCKET) {
     try {
@@ -23,7 +23,7 @@ async function bootstrap() {
       // @nx/js isn't installed
     }
   }
-  Logger.log(`API listening on http://localhost:${env.PORT}/${API_PREFIX}`, 'Bootstrap');
+  Logger.log(`API listening on http://localhost:${env.API_PORT}/${API_PREFIX}`, 'Bootstrap');
 }
 
 bootstrap();

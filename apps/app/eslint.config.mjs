@@ -2,6 +2,8 @@ import nx from '@nx/eslint-plugin';
 import baseConfig from '../../eslint.config.mjs';
 
 const eslintConfig = [
+  // Native projects: generated code, plus copies of the built web bundle after `cap sync`.
+  { ignores: ['android/**', 'ios/**'] },
   ...nx.configs['flat/angular'],
   ...nx.configs['flat/angular-template'],
   ...baseConfig,

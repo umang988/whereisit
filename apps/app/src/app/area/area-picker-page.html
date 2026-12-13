@@ -1,0 +1,100 @@
+<ion-header>
+  <ion-toolbar>
+    @if (mode() === 'change') {
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="nextUrl()" [text]="m.common.back" />
+    </ion-buttons>
+    }
+    <ion-title role="heading" aria-level="1">{{ title() }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @switch (model.view()) { @case ('loading') {
+  <wi-list-skeleton />
+  } @case ('error') {
+  <wi-error-state [error]="model.cities.error()" (retry)="model.cities.reload()" />
+  } @case ('no-cities') {
+  <wi-empty-state
+    icon="map-outline"
+    [heading]="m.area.picker.noCities.title"
+    [message]="m.area.picker.noCities.message"
+  />
+  } @case ('choose-city') {
+  <section class="intro">
+    <h2>{{ m.area.picker.cityHeading }}</h2>
+  </section>
+  <ion-list>
+    @for (city of model.cities.value(); track city.id) {
+    <ion-item button (click)="model.chooseCity(city)">
+      <ion-label>{{ city.name }}</ion-label>
+      <ion-note slot="end">{{ city.state }}</ion-note>
+    </ion-item>
+    }
+  </ion-list>
+  } @case ('choose-locality') {
+  <section class="intro">
+    @if (model.city(); as city) {
+    <p class="city">
+      <ion-icon name="location-outline" aria-hidden="true" />
+      <span>{{ city.name }}</span>
+      @if (model.canChangeCity()) {
+      <ion-button fill="clear" (click)="model.changeCity()">
+        {{ m.area.picker.changeCity }}
+      </ion-button>
+      }
+    </p>
+    }
+    <h2>{{ m.area.picker.heading }}</h2>
+    <p class="muted">{{ m.area.picker.intro }}</p>
+
+    <ion-button
+      class="locate"
+      expand="block"
+      [disabled]="model.locating()"
+      (click)="useMyLocation()"
+    >
+      @if (model.locating()) {
+      <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+      {{ m.area.picker.locating }} } @else {
+      <ion-icon slot="start" name="navigate-outline" aria-hidden="true" />
+      {{ m.area.picker.useLocation }} }
+    </ion-button>
+    <p class="muted small">{{ m.area.picker.locationReason }}</p>
+    <p class="locate-status" role="status">{{ locateMessage() }}</p>
+
+    <h2 id="pick-heading">{{ m.area.picker.orPick }}</h2>
+  </section>
+
+  <ion-searchbar
+    [placeholder]="m.area.picker.search"
+    [attr.aria-label]="m.area.picker.search"
+    [value]="model.query()"
+    [debounce]="0"
+    (ionInput)="search($event.detail.value)"
+  />
+
+  @if (model.localities.error()) {
+  <wi-error-state [error]="model.localities.error()" (retry)="model.localities.reload()" />
+  } @else if (!model.localities.hasValue()) {
+  <wi-list-skeleton />
+  } @else {
+  <ion-list aria-labelledby="pick-heading">
+    @for (locality of model.matchingLocalities(); track locality.id) {
+    <ion-item button [detail]="false" (click)="choose(locality)">
+      <ion-label>{{ locality.name }}</ion-label>
+      @if (locality.id === model.selectedLocalityId()) {
+      <ion-icon slot="end" name="checkmark" color="primary" aria-hidden="true" />
+      <span class="wi-visually-hidden">{{ m.common.selected }}</span>
+      }
+    </ion-item>
+    } @empty {
+    <wi-empty-state
+      icon="search-outline"
+      [heading]="m.area.picker.noMatch(model.query())"
+      [message]="m.area.picker.noMatchHint"
+    />
+    }
+  </ion-list>
+  } } }
+</ion-content>

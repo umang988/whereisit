@@ -7,7 +7,11 @@ const postgresUrl = z
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3000),
+  /**
+   * Not `PORT`: Nx loads `.env` into every task, and Angular's dev server takes
+   * `PORT` over its own port, so the app and console would start on the API's port.
+   */
+  API_PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: postgresUrl,
   /** Use 1 with the no-Docker PGlite database: it has a single session underneath. */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),

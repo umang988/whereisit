@@ -23,10 +23,12 @@ Nx monorepo (classic layout). Ionic Angular + Capacitor for one client covering 
 - `npm run verify`: lint, typecheck, test and build every project (same as CI). Run before finishing any work.
 - `npm run db:dev` (local database without Docker), `npm run db:migrate`, `npm run db:seed`, `npm run db:generate` (after schema changes).
 - `npm run start:api` / `start:app` / `start:console`.
+- `npm run app:android` (build, sync, run on Android), `npm run app:sync` (both platforms; iOS sync needs macOS), `npx nx run app:cap-sync-android`.
 
 ## Code conventions
 
-- Shared request/response types and Zod input schemas live in `libs/shared/models` (`@whereisit/shared-models`); the API validates with `ZodValidationPipe` and those schemas.
+- Shared request/response types and Zod input schemas live in `libs/shared/models` (`@whereisit/shared-models`); the API validates with `ZodValidationPipe` and those schemas. Clients call the API through `@whereisit/api-client` (one class per API module, failures as `ApiError` with a `kind`).
+- App: Ionic standalone components imported from their own entry points (`@ionic/angular/ion-button`, never the `@ionic/angular` barrel, which pulls every used component into the initial bundle). Every user-facing string lives in `apps/app/src/app/i18n/messages.ts`. Styles use the `--wi-*` tokens from `libs/ui/tokens`, never raw colours.
 - Drizzle schema in `apps/api/src/db/schema/`; migrations in `apps/api/drizzle/` are generated, then reviewed. Ids are UUID v7. Locations use the `geoPoint` column type.
 - Inject the database with `@Inject(DB)`; each API module owns its tables.
 - Database tests use the shared embedded Postgres from `apps/api/src/test/` (`connectTestDatabase()`); test files run one at a time.

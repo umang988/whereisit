@@ -1,0 +1,65 @@
+// Colour roles, light and dark. PLACEHOLDER values until the visual identity is set
+// (docs/design/UX.md §7). A rebrand changes this file only; the contrast test
+// (contrast.spec.ts) checks every text and boundary pair in both modes.
+//
+// Each key becomes a custom property: `--wi-color-<key>` plus `--wi-color-<key>-rgb`.
+
+@use 'sass:color';
+
+$light: (
+  // Page and card surfaces
+  'surface': #ffffff,
+  'surface-raised': #ffffff,
+  'surface-community': #f1f6f4,
+  'surface-business': #fdf4e3,
+  // Lines: `border` is decorative (dividers); `border-strong` outlines controls (3:1)
+  'border': #dbe1df,
+  'border-strong': #7a8582,
+  'border-business': #a8761c,
+  // Text
+  'text': #1a1f1d,
+  'text-muted': #596360,
+  // Brand and states; `on-*` is the text colour placed on that fill
+  'primary': #0b6b5b,
+  'on-primary': #ffffff,
+  'success': #1b6b34,
+  'on-success': #ffffff,
+  'warning': #8a5000,
+  'on-warning': #ffffff,
+  'danger': #b3261e,
+  'on-danger': #ffffff,
+  'focus-ring': #0b6b5b,
+);
+
+$dark: (
+  'surface': #121414,
+  'surface-raised': #1c1f1e,
+  'surface-community': #1a2421,
+  'surface-business': #2a2215,
+  'border': #343b39,
+  'border-strong': #87918e,
+  'border-business': #c9a050,
+  'text': #e6ebe9,
+  'text-muted': #a7b1ae,
+  'primary': #6fd4bd,
+  'on-primary': #00201a,
+  'success': #8fd6a0,
+  'on-success': #00210b,
+  'warning': #f5c26b,
+  'on-warning': #2a1800,
+  'danger': #f2b8b5,
+  'on-danger': #410e0b,
+  'focus-ring': #6fd4bd,
+);
+
+@function rgb-triplet($value) {
+  @return color.channel($value, 'red', $space: rgb), color.channel($value, 'green', $space: rgb),
+    color.channel($value, 'blue', $space: rgb);
+}
+
+@mixin custom-properties($palette) {
+  @each $key, $value in $palette {
+    --wi-color-#{$key}: #{$value};
+    --wi-color-#{$key}-rgb: #{rgb-triplet($value)};
+  }
+}

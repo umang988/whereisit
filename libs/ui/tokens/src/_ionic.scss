@@ -1,0 +1,64 @@
+// Maps WhereIsIt tokens onto Ionic's theme variables, in one place.
+// Load after Ionic's own CSS (core, and the dark.system palette) so these win.
+
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:math';
+@use 'palette';
+
+@function rounded($value) {
+  @return rgb(
+    math.round(color.channel($value, 'red', $space: rgb)),
+    math.round(color.channel($value, 'green', $space: rgb)),
+    math.round(color.channel($value, 'blue', $space: rgb))
+  );
+}
+
+// Ionic needs six variables per named colour. Shade and tint follow Ionic's own formula.
+@mixin ion-color($name, $palette, $base-key, $contrast-key) {
+  $base: map.get($palette, $base-key);
+  $contrast: map.get($palette, $contrast-key);
+  --ion-color-#{$name}: #{$base};
+  --ion-color-#{$name}-rgb: #{palette.rgb-triplet($base)};
+  --ion-color-#{$name}-contrast: #{$contrast};
+  --ion-color-#{$name}-contrast-rgb: #{palette.rgb-triplet($contrast)};
+  --ion-color-#{$name}-shade: #{rounded(color.mix(#000, $base, 12%))};
+  --ion-color-#{$name}-tint: #{rounded(color.mix(#fff, $base, 10%))};
+}
+
+@mixin ion-colors($palette) {
+  @include ion-color('primary', $palette, 'primary', 'on-primary');
+  @include ion-color('success', $palette, 'success', 'on-success');
+  @include ion-color('warning', $palette, 'warning', 'on-warning');
+  @include ion-color('danger', $palette, 'danger', 'on-danger');
+}
+
+@mixin theme {
+  :root {
+    --ion-font-family: var(--wi-font-family);
+    @include ion-colors(palette.$light);
+  }
+
+  // `.ios` and `.md` match the selectors in Ionic's dark palette, so our surfaces win in both modes.
+  :root,
+  :root.ios,
+  :root.md {
+    --ion-background-color: var(--wi-color-surface);
+    --ion-background-color-rgb: var(--wi-color-surface-rgb);
+    --ion-text-color: var(--wi-color-text);
+    --ion-text-color-rgb: var(--wi-color-text-rgb);
+    --ion-toolbar-background: var(--wi-color-surface-raised);
+    --ion-toolbar-color: var(--wi-color-text);
+    --ion-tab-bar-background: var(--wi-color-surface-raised);
+    --ion-tab-bar-color: var(--wi-color-text-muted);
+    --ion-tab-bar-color-selected: var(--wi-color-primary);
+    --ion-item-background: var(--wi-color-surface);
+    --ion-border-color: var(--wi-color-border);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      @include ion-colors(palette.$dark);
+    }
+  }
+}

@@ -3,6 +3,8 @@
 /.nx/cache
 /.nx/workspace-data
 /apps/api/drizzle
+/apps/app/android
+/apps/app/ios
 package-lock.json
 
 .angular

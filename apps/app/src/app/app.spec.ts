@@ -1,15 +1,17 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideIonicAngular } from '@ionic/angular/provide';
 import { App } from './app';
 
 describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
-  });
-
-  it('renders the product name', async () => {
+  it('renders the Ionic app shell with a router outlet', async () => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideIonicAngular(), provideRouter([])],
+    });
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('WhereIsIt');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-app ion-router-outlet')).not.toBeNull();
   });
 });

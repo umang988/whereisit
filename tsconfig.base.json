@@ -17,6 +17,7 @@
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "paths": {
+      "@whereisit/api-client": ["./libs/shared/api-client/src/index.ts"],
       "@whereisit/shared-models": ["./libs/shared/models/src/index.ts"]
     }
   },

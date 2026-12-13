@@ -6,7 +6,7 @@ describe('validateEnv', () => {
   it('applies defaults', () => {
     expect(validateEnv(base)).toEqual({
       NODE_ENV: 'development',
-      PORT: 3000,
+      API_PORT: 3000,
       DATABASE_URL: base.DATABASE_URL,
       DB_POOL_MAX: 10,
       CORS_ORIGINS: ['http://localhost:4200', 'http://localhost:4300'],
@@ -16,11 +16,11 @@ describe('validateEnv', () => {
   it('parses numbers and the origin list', () => {
     const env = validateEnv({
       ...base,
-      PORT: '8080',
+      API_PORT: '8080',
       DB_POOL_MAX: '1',
       CORS_ORIGINS: 'https://whereisit.example, https://console.whereisit.example ,',
     });
-    expect(env.PORT).toBe(8080);
+    expect(env.API_PORT).toBe(8080);
     expect(env.DB_POOL_MAX).toBe(1);
     expect(env.CORS_ORIGINS).toEqual([
       'https://whereisit.example',

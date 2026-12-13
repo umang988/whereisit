@@ -72,3 +72,42 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - `nx serve app` also starts `api:serve` (Nx `dependsOn`), so have the local database running first (`npm run db:dev`).
 - The app and console proxy `/api` to `http://localhost:3000` (ports 4200 and 4300).
 - Use `CityDto`, `LocalityDto` and `CategoryDto` from `@whereisit/shared-models` for the city and locality picker.
+
+### S02 App shell: 2026-12-13, done except the Android emulator check
+
+**Built**
+- Ionic 9 (standalone) and Capacitor 9 in `apps/app`. Five tabs (Home, Explore, Ask in the centre, Activity, Profile); every screen readable without an account, and no sign-in prompt anywhere yet.
+- Area picker (AUTH-01): city, then locality, by "Use my location" (one coarse fix, reason shown before the prompt, coordinates rounded to about 100 m before they're sent, never stored) or from a searchable list. Refused location, location switched off, an uncovered area and no connection each get their own message, and the list is always the fallback. The choice is kept on the device (Capacitor Preferences). A guard sends people without an area to `/welcome?next=...` and continues to the page they were opening. The area shows in the Home and Explore headers and in Profile, and can be changed from any of them.
+- Design tokens (FND-02): `libs/ui/tokens`, CSS custom properties (`--wi-*`) for spacing (4 px base), a 1.125 type scale, touch target, three radii and elevations, motion, and colour roles in light and dark, mapped onto Ionic's variables. Colour values are placeholders. A test compiles the SCSS and checks WCAG AA contrast for every text and boundary pair in both modes, so the real palette gets checked too.
+- Base components: empty state, error state with retry (offline gets its own wording) and list skeleton. Explore lists the categories from the API with their synonyms.
+- Typed API client (FND-03): `libs/shared/api-client` (`@whereisit/api-client`). One class per API module, 20 s timeout, failures as `ApiError` with a `kind` the screens act on.
+- Strings: all user-facing text in `apps/app/src/app/i18n/messages.ts`, typed so a future Hindi catalogue can't miss a string (PRD §11).
+- Capacitor (FND-05): `apps/app/android` and `apps/app/ios` committed. App id `com.whereisit.app`. Android declares coarse location only; iOS has the location reason text. Deep links: `whereisit://<path>` on both platforms, parsed into an in-app path only (tested against foreign hosts and schemes). Nx targets `cap-sync`, `cap-sync-android`, `cap-run-android`, `cap-open-android`, `cap-open-ios`; npm scripts `app:sync`, `app:android`.
+- Tests: 68 in the app (store, guard, picker logic, picker page, deep links, device location, tabs, Explore), 14 in the API client, 41 token checks. The app was also driven in headless Chrome against the real API and the local database: 19 checks passed, including first run, "Use my location" with an emulated position, search, changing area, persistence across a reload, refused location, dark mode, the API being unreachable, and no console errors.
+
+**Decisions**
+- Typed client built on the shared DTOs, not generated from OpenAPI. Both ends import the same TypeScript types, so a contract change fails to compile on the other side without a generation step. Generate an OpenAPI document when a non-TypeScript consumer appears. ADR-014 is still Proposed and its text still says "generated"; record an ADR if the founder agrees.
+- Ionic components are imported from their own entry points (`@ionic/angular/ion-button`). Through the barrel, esbuild put every component any lazy page used into the initial bundle.
+- The Geolocation plugin is loaded only on Android and iOS. Its entry file always bundles a 250 kB location-button element; the web uses the browser's geolocation API directly. Initial bundle is now 532 kB raw, 142 kB gzipped (from 753 kB and 176 kB). The app's initial budget is 600 kB warning, 800 kB error: Angular plus the Ionic runtime is about 500 kB on its own.
+- Strings in a typed TypeScript catalogue rather than Angular `$localize` or a library: no extra dependency, keys checked at compile time, and a runtime-loaded catalogue for R3 has the same shape.
+- The API's port variable is now `API_PORT` (was `PORT`). Nx loads `.env` into every task, and Angular's dev server always takes `PORT`, so `npm run start:app` was starting on the API's port. Local `.env` files need the same rename.
+- Sentence case for buttons (Material mode capitalised them); Ionic page transitions are switched off when the device asks for reduced motion.
+
+**Not verified, and why**
+- The Android emulator check in "done when" is not done. This machine has the Android SDK (platforms 36 and 37, build tools) but no JDK, no emulator and no system image, and Android Studio isn't installed. `cap sync android` works; Gradle hasn't run.
+- iOS: the project is generated, but `cap sync ios` fails on Windows (Capacitor links its Swift packages with symlinks). Run `npm run app:sync` on a Mac before opening Xcode; `Package.swift` is rewritten then.
+
+**Leftovers and follow-ups**
+- FND-05: run on an Android emulator and a real device once Android Studio is installed; build iOS on a Mac. Add https App Links (`autoVerify`, `assetlinks.json`) and iOS Universal Links (Associated Domains, `apple-app-site-association`) once the domain exists (PRD §14, question 3); add the host to `appSettings.deepLinks.webHosts`.
+- The app id `com.whereisit.app` and the `whereisit` scheme are placeholders tied to the brand decision. Changing the app id after the first store upload means a new listing.
+- Native release builds need an absolute API URL in `apps/app/src/app/app-settings.ts`, and the API's `CORS_ORIGINS` then needs `https://localhost` (Android) and `capacitor://localhost` (iOS). Development uses live reload through the dev server, which needs neither.
+- When request logging arrives (FND-06), don't log the query string of `/api/localities/resolve`: it carries the rounded coordinates.
+- The saved area is a snapshot of the locality. If localities are renamed or removed later (ADMIN-01), refresh or drop it on start.
+- `android:allowBackup` is on (Capacitor's default). Review it with secure token storage in S04.
+- This machine also runs a separate PostgreSQL on port 5432, so `npm run db:dev` fails there. Use `DEV_DB_PORT=5433` and port 5433 in `DATABASE_URL` (README).
+- Not yet checked by hand: 200% zoom and large system fonts, TalkBack and VoiceOver. Due in the BETA-01 accessibility pass, if not earlier.
+
+**Notes for S03**
+- S03 is API-only. The client side of sign-in (S04) should add an `HttpInterceptor` for the access token and refresh; the API client classes go through `HttpClient`, so an interceptor covers them all. Add `unauthorized` to `ApiErrorKind` when 401s exist.
+- New API endpoints: add their DTOs to `libs/shared/models` and a method to the matching class in `libs/shared/api-client`.
+- Rate-limit responses (429) already map to `ApiError` kind `rate-limited`.

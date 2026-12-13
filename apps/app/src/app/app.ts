@@ -1,10 +1,14 @@
 import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { IonApp } from '@ionic/angular/ion-app';
+import { IonRouterOutlet } from '@ionic/angular/ion-router-outlet';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'wi-root',
-  templateUrl: './app.html',
-  styleUrl: './app.scss',
+  imports: [IonApp, IonRouterOutlet],
+  template: `
+    <ion-app>
+      <ion-router-outlet />
+    </ion-app>
+  `,
 })
 export class App {}

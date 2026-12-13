@@ -1,0 +1,39 @@
+// Shared look of the empty and error states.
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wi-space-2);
+  padding: var(--wi-space-12) var(--wi-space-6);
+  text-align: center;
+}
+
+.icon {
+  font-size: 48px;
+  color: var(--wi-color-text-muted);
+}
+
+.heading {
+  margin: var(--wi-space-2) 0 0;
+  font-size: var(--wi-font-size-lg);
+  font-weight: var(--wi-font-weight-bold);
+  line-height: var(--wi-line-height-tight);
+}
+
+.message {
+  margin: 0;
+  max-width: 32ch;
+  color: var(--wi-color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wi-space-2);
+  margin-top: var(--wi-space-4);
+
+  &:empty {
+    display: none;
+  }
+}
