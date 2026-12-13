@@ -1,0 +1,70 @@
+.intro,
+.sent-to {
+  margin: 0 0 var(--wi-space-6);
+  line-height: var(--wi-line-height-body);
+}
+
+.step-heading {
+  margin: 0 0 var(--wi-space-2);
+  font-size: var(--wi-font-size-xl);
+  font-weight: var(--wi-font-weight-bold);
+}
+
+.provider {
+  margin: 0 0 var(--wi-space-3);
+  min-height: var(--wi-touch-target);
+}
+
+.or {
+  margin: var(--wi-space-6) 0 var(--wi-space-3);
+  font-size: var(--wi-font-size-md);
+  font-weight: var(--wi-font-weight-medium);
+  color: var(--wi-color-text-muted);
+}
+
+.field-error {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-danger);
+  font-size: var(--wi-font-size-sm);
+
+  &:empty {
+    margin: 0;
+  }
+}
+
+.send {
+  margin-top: var(--wi-space-4);
+  min-height: var(--wi-touch-target);
+}
+
+.terms {
+  margin: var(--wi-space-6) 0 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+  line-height: var(--wi-line-height-body);
+
+  a {
+    color: var(--ion-color-primary);
+  }
+}
+
+.notice {
+  margin: var(--wi-space-2) 0 0;
+  text-align: center;
+
+  // Stays in the page while empty, so screen readers announce the message when it appears.
+  &:empty {
+    margin: 0;
+  }
+}
+
+.muted {
+  margin: var(--wi-space-4) 0 0;
+  color: var(--wi-color-text-muted);
+  text-align: center;
+}
+
+.back {
+  margin-top: var(--wi-space-2);
+  min-height: var(--wi-touch-target);
+}

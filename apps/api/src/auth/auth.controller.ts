@@ -50,7 +50,10 @@ export class AuthController {
     @Ip() ip: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionDto> {
-    const session = await this.auth.signInWithEmailCode(body.email, body.code, ip);
+    const session = await this.auth.signInWithEmailCode(body.email, body.code, {
+      ip,
+      termsVersion: body.termsVersion,
+    });
     return this.deliver(session, body.tokenTransport, res);
   }
 
@@ -62,11 +65,11 @@ export class AuthController {
     @Ip() ip: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionDto> {
-    return this.deliver(
-      await this.auth.signInWithGoogle(body.idToken, ip),
-      body.tokenTransport,
-      res,
-    );
+    const session = await this.auth.signInWithGoogle(body.idToken, {
+      ip,
+      termsVersion: body.termsVersion,
+    });
+    return this.deliver(session, body.tokenTransport, res);
   }
 
   @Public()
@@ -77,7 +80,10 @@ export class AuthController {
     @Ip() ip: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionDto> {
-    const session = await this.auth.signInWithApple(body.idToken, body.nonce, body.displayName, ip);
+    const session = await this.auth.signInWithApple(body.idToken, body.nonce, body.displayName, {
+      ip,
+      termsVersion: body.termsVersion,
+    });
     return this.deliver(session, body.tokenTransport, res);
   }
 

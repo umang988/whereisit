@@ -12,14 +12,14 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | FND-05 | Capacitor Android and iOS builds on real devices, deep links | Must | 3 | In progress (S02: projects and `whereisit://` deep links done; Android checked on a Galaxy S22, Android 16; iOS needs a Mac; https links need the domain) | R1 | S1 |
 | FND-06 | Sentry, structured logs, analytics event pipeline | Must | 3 | Idea | R1 | S1 |
 | AUTH-01 | Browse without an account; city and locality picker | Must | 3 | Done (S02) | R1 | S1 |
-| AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | In progress (S03: API checks Google and Apple tokens; native and web sign-in buttons in S04; needs the OAuth client IDs) | R1 | S2 |
-| AUTH-06 | Sign in with an email code | Must | 3 | In progress (S03: API done, codes, limits, console and SES senders; code screen with autofill and paste in S04; SES production access pending) | R1 | S2 |
-| AUTH-07 | Sessions with rotating refresh tokens; account linking | Must | 3 | In progress (S03: API done, rotation, reuse detection, linking by verified email, sign out everywhere; secure storage, refresh interceptor and the settings button in S04) | R1 | S2 |
-| AUTH-03 | Profile with time in the city | Must | 3 | Idea | R1 | S2 |
+| AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | In progress (S03: API checks Google and Apple tokens. S04: native plugin and web buttons, shown only once the client IDs are set: Google on Android and the web, Apple on iOS and the web. Untested with real accounts until the OAuth client IDs exist) | R1 | S2 |
+| AUTH-06 | Sign in with an email code | Must | 3 | Done (S03 API; S04 code screen with one-time-code autofill and paste. SES production access is external setup) | R1 | S2 |
+| AUTH-07 | Sessions with rotating refresh tokens; account linking | Must | 3 | In review (S03 API; S04: Keystore and Keychain storage, httpOnly cookie on the web, refresh interceptor, sign out and sign out on all devices in Profile. Check on an Android phone pending) | R1 | S2 |
+| AUTH-03 | Profile with time in the city | Must | 3 | In progress (S04: name, home area, time in the city or born here, set at first sign-in and in Edit profile. The photo waits for uploads in S05) | R1 | S2 |
 | ASK-01 | Post a request | Must | 5 | Idea | R1 | S2 |
 | ASK-04 | Rate limits and content checks | Must | 3 | Idea | R1 | S2 |
 | PLACE-01 | Add a place that isn't listed | Must | 5 | Idea | R1 | S2 |
-| MOD-05 | Community guidelines and terms acceptance | Must | 1 | Idea | R1 | S2 |
+| MOD-05 | Community guidelines and terms acceptance | Must | 1 | In progress (S04: accepted by continuing at every sign-in, version recorded; terms and guidelines pages. The text is a draft for founder and lawyer review; link from the report flow in S09) | R1 | S2 |
 | PLACE-02 | Place page | Must | 3 | Idea | R1 | S3 |
 | PLACE-03 | Catch duplicate places | Must | 3 | Idea | R1 | S3 |
 | ANS-01 | Suggest a place or give advice | Must | 5 | Idea | R1 | S3 |
@@ -28,7 +28,7 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | ANS-04 | Mark a suggestion helpful (weighted) | Must | 2 | Idea | R1 | S3 |
 | FEED-01 | "Can you help?" feed | Must | 5 | Idea | R1 | S3 |
 | REP-02 | Trust line on suggestions | Must | 2 | Idea | R1 | S3 |
-| AUTH-08 | Verify a phone once (WhatsApp code) | Must | 3 | Idea | R1 | S3 |
+| AUTH-08 | Verify a phone once (WhatsApp code) | Must | 3 | In review (S04: WhatsApp code, +91 only, one account per phone, limits per phone, account and address; the action resumes after verifying. Check on an Android phone pending; the Cloud API sender needs Meta's approved template) | R1 | S3 |
 | NOTIF-01 | Notify nearby helpers, widening the radius | Must | 5 | Idea | R1 | S4 |
 | NOTIF-02 | Suggestion, acceptance and confirmation notifications | Must | 3 | Idea | R1 | S4 |
 | ANS-05 | Accept and outcome loop (includes NOTIF-03) | Must | 7 | Idea | R1 | S4 |

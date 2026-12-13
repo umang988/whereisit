@@ -1,10 +1,14 @@
 import {
   appleSignInSchema,
   emailCodeVerifySchema,
+  googleSignInSchema,
   emailSchema,
   otpCodeSchema,
   refreshTokenBodySchema,
 } from './auth';
+
+/** A published terms version, as the app sends it. */
+const TERMS_VERSION = '2026-12-13';
 
 describe('emailSchema', () => {
   it('trims and lower-cases, so one address is one account', () => {
@@ -29,8 +33,21 @@ describe('otpCodeSchema', () => {
 describe('sign-in requests', () => {
   it('default to the cookie transport', () => {
     expect(
-      emailCodeVerifySchema.parse({ email: 'a@example.com', code: '123456' }).tokenTransport,
+      emailCodeVerifySchema.parse({
+        email: 'a@example.com',
+        code: '123456',
+        termsVersion: TERMS_VERSION,
+      }).tokenTransport,
     ).toBe('cookie');
+  });
+
+  it('carry the terms version the person accepted by continuing (MOD-05)', () => {
+    const idToken = 'x'.repeat(40);
+    expect(googleSignInSchema.safeParse({ idToken }).success).toBe(false);
+    expect(googleSignInSchema.safeParse({ idToken, termsVersion: 'latest' }).success).toBe(false);
+    expect(googleSignInSchema.parse({ idToken, termsVersion: TERMS_VERSION }).termsVersion).toBe(
+      TERMS_VERSION,
+    );
   });
 
   it('require a nonce for Apple', () => {

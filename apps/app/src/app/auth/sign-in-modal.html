@@ -1,0 +1,118 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title role="heading" aria-level="1">{{ title() }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="close()">{{ m.common.close }}</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  @switch (step()) {
+    @case ('choose') {
+      <p class="intro">{{ m.signIn.intro }}</p>
+
+      @if (social.available.google) {
+        <ion-button
+          class="provider google"
+          expand="block"
+          fill="outline"
+          [disabled]="busy() !== null"
+          (click)="withGoogle()"
+        >
+          @if (busy() === 'google') {
+            <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+          } @else {
+            <ion-icon slot="start" name="logo-google" aria-hidden="true" />
+          }
+          {{ m.signIn.google }}
+        </ion-button>
+      }
+      @if (social.available.apple) {
+        <ion-button
+          class="provider apple"
+          expand="block"
+          fill="outline"
+          [disabled]="busy() !== null"
+          (click)="withApple()"
+        >
+          @if (busy() === 'apple') {
+            <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+          } @else {
+            <ion-icon slot="start" name="logo-apple" aria-hidden="true" />
+          }
+          {{ m.signIn.apple }}
+        </ion-button>
+      }
+
+      <form class="email" (submit)="$event.preventDefault(); sendCode()" novalidate>
+        @if (hasProviders) {
+          <h2 class="or">{{ m.signIn.orEmail }}</h2>
+        }
+        <ion-input
+          type="email"
+          inputmode="email"
+          autocomplete="email"
+          autocapitalize="off"
+          [label]="m.signIn.email"
+          labelPlacement="stacked"
+          fill="outline"
+          [placeholder]="m.signIn.emailPlaceholder"
+          [value]="email()"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          (ionInput)="email.set($event.detail.value ?? ''); error.set('')"
+        />
+        <p class="field-error" role="alert">{{ error() }}</p>
+        <ion-button class="send" type="submit" expand="block" [disabled]="busy() !== null">
+          @if (busy() === 'email') {
+            <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+            {{ m.signIn.sending }}
+          } @else {
+            {{ m.signIn.sendCode }}
+          }
+        </ion-button>
+      </form>
+
+      <p class="terms">
+        {{ m.signIn.agreeBefore
+        }}<a href="/terms" (click)="openLegal($event, 'terms')">{{ m.signIn.terms }}</a
+        >{{ m.signIn.agreeMiddle
+        }}<a href="/guidelines" (click)="openLegal($event, 'guidelines')">{{
+          m.signIn.guidelines
+        }}</a
+        >{{ m.signIn.agreeAfter }}
+      </p>
+    }
+
+    @case ('code') {
+      <h2 class="step-heading">{{ m.signIn.code.title }}</h2>
+      <p class="sent-to">{{ m.signIn.code.sentTo(email()) }}</p>
+      <wi-code-entry
+        [busy]="busy() === 'code'"
+        [error]="codeError()"
+        [sentAt]="sentAt()"
+        [resendAfterSeconds]="resendAfter()"
+        (submitCode)="verify($event)"
+        (resend)="resend()"
+        (edited)="codeError.set('')"
+      />
+      <p class="notice" role="status">{{ notice() }}</p>
+      <p class="muted">{{ m.signIn.code.spam }}</p>
+      <ion-button class="back" fill="clear" expand="block" (click)="differentEmail()">
+        {{ m.signIn.code.differentEmail }}
+      </ion-button>
+    }
+
+    @case ('welcome') {
+      <p class="intro">{{ m.welcome.intro }}</p>
+      @if (user(); as user) {
+        <wi-profile-form
+          [user]="user"
+          [defaultArea]="area()"
+          [submitLabel]="m.welcome.continue"
+          (saved)="welcomed($event)"
+        />
+      }
+    }
+  }
+</ion-content>

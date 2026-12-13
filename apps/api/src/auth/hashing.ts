@@ -9,6 +9,15 @@ export function keyedHash(secret: string, value: string): string {
   return createHmac('sha256', secret).update(value).digest('base64url');
 }
 
+/**
+ * Keyed hash of an E.164 phone number: the lookup key behind "one account per
+ * phone" and the phone codes' destination. Never change AUTH_HASH_SECRET once
+ * phones are stored, or every number looks new.
+ */
+export function phoneHash(secret: string, e164: string): string {
+  return keyedHash(secret, `phone:${e164}`);
+}
+
 /** Plain SHA-256, for random tokens that are already unguessable. */
 export function sha256(value: string): string {
   return createHash('sha256').update(value).digest('base64url');

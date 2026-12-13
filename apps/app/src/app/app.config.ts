@@ -1,4 +1,4 @@
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   type ApplicationConfig,
   inject,
@@ -17,6 +17,8 @@ import { provideIonicAngular } from '@ionic/angular/provide';
 import { provideApiClient } from '@whereisit/api-client';
 import { appSettings } from './app-settings';
 import { appRoutes } from './app.routes';
+import { authInterceptor } from './auth/auth-interceptor';
+import { Session } from './auth/session';
 import { DeepLinks } from './deep-links/deep-links';
 import { registerIcons } from './icons';
 
@@ -28,15 +30,18 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     // Page transitions follow the device's reduced-motion setting (WCAG 2.3.3).
-    provideIonicAngular({ animated: !prefersReducedMotion() }),
+    // Modal props reach components through setInput, so signal inputs work.
+    provideIonicAngular({ animated: !prefersReducedMotion(), useSetInputAPI: true }),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     // Tabs load lazily, then the rest preload so switching tabs is instant.
     provideRouter(appRoutes, withComponentInputBinding(), withPreloading(PreloadAllModules)),
-    provideHttpClient(withFetch()),
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     provideApiClient({ baseUrl: appSettings.apiBaseUrl }),
     provideAppInitializer(() => {
       registerIcons();
       inject(DeepLinks).listen();
+      // In the background: the app opens at once, and screens follow the session's status.
+      void inject(Session).restore();
     }),
   ],
 };

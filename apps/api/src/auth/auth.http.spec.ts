@@ -3,9 +3,12 @@ import { Test } from '@nestjs/testing';
 import type {
   AuthErrorDto,
   AuthSessionDto,
+  CodeSentDto,
   EmailCodeSentDto,
+  LocalityDto,
   MeDto,
   RateLimitedErrorDto,
+  ValidationErrorDto,
 } from '@whereisit/shared-models';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -25,10 +28,15 @@ import {
   GOOGLE_CLIENT_ID,
 } from '../test/fake-identity-providers';
 import { RecordingEmailSender } from '../test/recording-email-sender';
+import { RecordingWhatsAppSender } from '../test/recording-whatsapp-sender';
 import { connectTestDatabase } from '../test/test-database';
+import { WhatsAppSender } from '../whatsapp/whatsapp';
 import { sha256 } from './hashing';
 import { ID_TOKEN_KEYS } from './id-tokens';
 import { REFRESH_COOKIE } from './refresh-cookie';
+
+/** A published terms version, as the app sends it. */
+const TERMS_VERSION = '2026-12-13';
 
 const newEmail = () => `web-${randomUUID()}@example.com`;
 
@@ -36,6 +44,7 @@ describe('Auth over HTTP', () => {
   let app: INestApplication;
   let baseUrl: string;
   let mail: RecordingEmailSender;
+  let whatsapp: RecordingWhatsAppSender;
   let providers: FakeIdentityProviders;
   let pool: Pool;
   let db: Database;
@@ -43,6 +52,7 @@ describe('Auth over HTTP', () => {
   beforeAll(async () => {
     providers = await fakeIdentityProviders();
     mail = new RecordingEmailSender();
+    whatsapp = new RecordingWhatsAppSender();
     const env = validateEnv({
       NODE_ENV: 'test',
       DATABASE_URL: inject('databaseUrl'),
@@ -53,6 +63,8 @@ describe('Auth over HTTP', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(env)] })
       .overrideProvider(EmailSender)
       .useValue(mail)
+      .overrideProvider(WhatsAppSender)
+      .useValue(whatsapp)
       .overrideProvider(ID_TOKEN_KEYS)
       .useValue(providers.keys)
       .compile();
@@ -70,7 +82,7 @@ describe('Auth over HTTP', () => {
   });
 
   async function call(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     path: string,
     options: { body?: unknown; bearer?: string; cookie?: string } = {},
   ) {
@@ -114,7 +126,9 @@ describe('Auth over HTTP', () => {
 
     const code = mail.lastCode(email);
     const pasted = `${code.slice(0, 3)} ${code.slice(3)}`;
-    const verify = await call('POST', '/auth/email/verify', { body: { email, code: pasted } });
+    const verify = await call('POST', '/auth/email/verify', {
+      body: { email, code: pasted, termsVersion: TERMS_VERSION },
+    });
     expect(verify.res.status).toBe(200);
     const session = verify.body as AuthSessionDto;
     expect(session).toEqual({
@@ -122,7 +136,17 @@ describe('Auth over HTTP', () => {
       accessTokenExpiresAt: expect.any(String),
       refreshTokenExpiresAt: expect.any(String),
       isNewUser: true,
-      user: { id: expect.any(String), email, displayName: null, roles: ['user'] },
+      user: {
+        id: expect.any(String),
+        email,
+        displayName: null,
+        roles: ['user'],
+        homeArea: null,
+        inCitySince: null,
+        bornHere: false,
+        phone: null,
+        termsVersion: TERMS_VERSION,
+      },
     });
 
     const cookie = refreshCookie(verify.res);
@@ -169,7 +193,7 @@ describe('Auth over HTTP', () => {
       name: 'Asha Rao',
     });
     const signIn = await call('POST', '/auth/google', {
-      body: { idToken, tokenTransport: 'body' },
+      body: { idToken, termsVersion: TERMS_VERSION, tokenTransport: 'body' },
     });
     expect(signIn.res.status).toBe(200);
     expect(refreshCookie(signIn.res)).toBeUndefined();
@@ -208,13 +232,19 @@ describe('Auth over HTTP', () => {
       nonce,
     );
     const ok = await call('POST', '/auth/apple', {
-      body: { idToken, nonce, displayName: 'Meera', tokenTransport: 'body' },
+      body: {
+        idToken,
+        nonce,
+        displayName: 'Meera',
+        termsVersion: TERMS_VERSION,
+        tokenTransport: 'body',
+      },
     });
     expect(ok.res.status).toBe(200);
     expect((ok.body as AuthSessionDto).user.displayName).toBe('Meera');
 
     const wrongNonce = await call('POST', '/auth/apple', {
-      body: { idToken, nonce: 'not-the-nonce-the-app-used' },
+      body: { idToken, nonce: 'not-the-nonce-the-app-used', termsVersion: TERMS_VERSION },
     });
     expect(wrongNonce.res.status).toBe(401);
     expect((wrongNonce.body as AuthErrorDto).code).toBe('id_token_invalid');
@@ -224,7 +254,12 @@ describe('Auth over HTTP', () => {
     const email = newEmail();
     const session = (
       await call('POST', '/auth/email/verify', {
-        body: { email, code: await emailCode(email), tokenTransport: 'body' },
+        body: {
+          email,
+          code: await emailCode(email),
+          termsVersion: TERMS_VERSION,
+          tokenTransport: 'body',
+        },
       })
     ).body as AuthSessionDto;
 
@@ -250,7 +285,7 @@ describe('Auth over HTTP', () => {
     const email = newEmail();
     const code = await emailCode(email);
     const wrong = await call('POST', '/auth/email/verify', {
-      body: { email, code: code === '000000' ? '111111' : '000000' },
+      body: { email, code: code === '000000' ? '111111' : '000000', termsVersion: TERMS_VERSION },
     });
     expect(wrong.res.status).toBe(400);
     expect(wrong.body as AuthErrorDto).toMatchObject({ code: 'code_wrong', attemptsLeft: 4 });
@@ -276,5 +311,85 @@ describe('Auth over HTTP', () => {
     // The emailed codes are stored only as hashes.
     const stored = await db.select().from(otpChallenges);
     expect(JSON.stringify(stored)).not.toContain(email);
+  });
+
+  it('edits the profile and verifies a phone, then shows both on /me (AUTH-03, AUTH-08)', async () => {
+    const email = newEmail();
+    const signIn = await call('POST', '/auth/email/verify', {
+      body: { email, code: await emailCode(email), termsVersion: TERMS_VERSION },
+    });
+    const bearer = (signIn.body as AuthSessionDto).accessToken;
+    const localities = (await call('GET', '/cities/pune/localities')).body as LocalityDto[];
+    const baner = localities.find((l) => l.slug === 'baner');
+
+    const invalid = await call('PUT', '/me/profile', {
+      bearer,
+      body: { displayName: ' ', homeLocalityId: null, inCitySince: '2024-06', bornHere: false },
+    });
+    expect(invalid.res.status).toBe(400);
+    expect((invalid.body as ValidationErrorDto).issues.map((i) => i.path)).toEqual([
+      'displayName',
+      'homeLocalityId',
+    ]);
+
+    const saved = await call('PUT', '/me/profile', {
+      bearer,
+      body: {
+        displayName: 'Asha  Rao',
+        homeLocalityId: baner?.id,
+        inCitySince: '2024-06',
+        bornHere: false,
+      },
+    });
+    expect(saved.res.status).toBe(200);
+    expect(saved.body as MeDto).toMatchObject({
+      displayName: 'Asha Rao',
+      homeArea: { city: { slug: 'pune' }, locality: { slug: 'baner' } },
+      inCitySince: '2024-06',
+    });
+
+    const start = await call('POST', '/me/phone/start', { bearer, body: { phone: '98765 43210' } });
+    expect(start.res.status).toBe(202);
+    expect(start.body as CodeSentDto).toEqual({ expiresInSeconds: 600, resendAfterSeconds: 45 });
+    const verify = await call('POST', '/me/phone/verify', {
+      bearer,
+      body: { phone: '+91 98765 43210', code: whatsapp.lastCode('+919876543210') },
+    });
+    expect(verify.res.status).toBe(200);
+    expect((verify.body as MeDto).phone?.masked).toBe('+91 ••••• •3210');
+
+    const me = await call('GET', '/me', { bearer });
+    expect(me.body).toEqual(verify.body);
+
+    const noToken = await call('POST', '/me/phone/start', { body: { phone: '9876543210' } });
+    expect(noToken.res.status).toBe(401);
+    const foreign = await call('POST', '/me/phone/start', {
+      bearer,
+      body: { phone: '+1 415 555 0100' },
+    });
+    expect(foreign.res.status).toBe(400);
+  });
+
+  it('refuses a second account the same phone with 409 phone_taken', async () => {
+    const phone = '+919812345678';
+    const verifyAs = async () => {
+      const email = newEmail();
+      const signIn = await call('POST', '/auth/email/verify', {
+        body: { email, code: await emailCode(email), termsVersion: TERMS_VERSION },
+      });
+      const bearer = (signIn.body as AuthSessionDto).accessToken;
+      await db
+        .update(otpChallenges)
+        .set({ createdAt: sql`${otpChallenges.createdAt} - interval '2 minutes'` });
+      await call('POST', '/me/phone/start', { bearer, body: { phone } });
+      return call('POST', '/me/phone/verify', {
+        bearer,
+        body: { phone, code: whatsapp.lastCode(phone) },
+      });
+    };
+    expect((await verifyAs()).res.status).toBe(200);
+    const second = await verifyAs();
+    expect(second.res.status).toBe(409);
+    expect((second.body as AuthErrorDto).code).toBe('phone_taken');
   });
 });

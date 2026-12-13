@@ -33,6 +33,13 @@ export interface IssuedSession {
 
 type SignInIdentity = ProviderIdentity & { provider: 'google' | 'apple' | 'email' };
 
+/** About the sign-in rather than the person: where it came from, and which terms they accepted. */
+export interface SignInContext {
+  ip: string;
+  /** The terms version the sign-in screen showed (MOD-05): continuing accepts it. */
+  termsVersion: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -50,21 +57,23 @@ export class AuthService {
     return this.emailCodes.send(email);
   }
 
-  async signInWithEmailCode(email: string, code: string, ip: string): Promise<IssuedSession> {
-    await this.limiter.consume(`auth:email-verify:${ip}`, AUTH_IP_LIMITS.emailCodeVerify);
+  async signInWithEmailCode(
+    email: string,
+    code: string,
+    context: SignInContext,
+  ): Promise<IssuedSession> {
+    await this.limiter.consume(`auth:email-verify:${context.ip}`, AUTH_IP_LIMITS.emailCodeVerify);
     await this.emailCodes.verify(email, code);
-    return this.signIn({
-      provider: 'email',
-      subject: email,
-      email,
-      emailVerified: true,
-      name: null,
-    });
+    return this.signIn(
+      { provider: 'email', subject: email, email, emailVerified: true, name: null },
+      context,
+    );
   }
 
-  async signInWithGoogle(idToken: string, ip: string): Promise<IssuedSession> {
-    await this.limiter.consume(`auth:id-token:${ip}`, AUTH_IP_LIMITS.idTokenSignIn);
-    return this.signIn({ provider: 'google', ...(await this.idTokens.verifyGoogle(idToken)) });
+  async signInWithGoogle(idToken: string, context: SignInContext): Promise<IssuedSession> {
+    await this.limiter.consume(`auth:id-token:${context.ip}`, AUTH_IP_LIMITS.idTokenSignIn);
+    const identity = await this.idTokens.verifyGoogle(idToken);
+    return this.signIn({ provider: 'google', ...identity }, context);
   }
 
   /** `displayName` is what Apple gave the app on the first sign-in; used only for a new account. */
@@ -72,11 +81,14 @@ export class AuthService {
     idToken: string,
     nonce: string,
     displayName: string | undefined,
-    ip: string,
+    context: SignInContext,
   ): Promise<IssuedSession> {
-    await this.limiter.consume(`auth:id-token:${ip}`, AUTH_IP_LIMITS.idTokenSignIn);
+    await this.limiter.consume(`auth:id-token:${context.ip}`, AUTH_IP_LIMITS.idTokenSignIn);
     const identity = await this.idTokens.verifyApple(idToken, nonce);
-    return this.signIn({ provider: 'apple', ...identity, name: displayName ?? identity.name });
+    return this.signIn(
+      { provider: 'apple', ...identity, name: displayName ?? identity.name },
+      context,
+    );
   }
 
   async refresh(refreshToken: string): Promise<IssuedSession> {
@@ -97,8 +109,11 @@ export class AuthService {
     return this.refreshTokens.revokeAllForUser(userId, 'sign_out_everywhere');
   }
 
-  private async signIn(identity: SignInIdentity): Promise<IssuedSession> {
-    const { user, isNew } = await this.findOrCreateUser(identity);
+  private async signIn(
+    identity: SignInIdentity,
+    { termsVersion }: SignInContext,
+  ): Promise<IssuedSession> {
+    const { user, isNew } = await this.findOrCreateUser(identity, termsVersion);
     if (user.status !== 'active') throw authError('account_suspended');
     return this.session(user, await this.refreshTokens.start(user.id), isNew);
   }
@@ -115,7 +130,7 @@ export class AuthService {
       refreshToken: refresh.token,
       refreshTokenExpiresAt: refresh.expiresAt,
       isNewUser,
-      user: this.users.toMe(user),
+      user: await this.users.toMe(user),
     };
   }
 
@@ -123,11 +138,17 @@ export class AuthService {
    * One person, one account (AUTH-07): the account this identity already
    * belongs to; else the account with the same verified email, which it joins;
    * else a new account. Apple's private relay addresses match nothing, as expected.
+   * The accepted terms version is recorded in the same transaction.
    */
   private async findOrCreateUser(
     identity: SignInIdentity,
+    termsVersion: string,
   ): Promise<{ user: User; isNew: boolean }> {
-    const attempt = () => this.db.transaction((tx) => this.linkIdentity(tx, identity));
+    const attempt = () =>
+      this.db.transaction(async (tx) => {
+        const found = await this.linkIdentity(tx, identity, termsVersion);
+        return { ...found, user: await this.users.acceptTerms(found.user, termsVersion, tx) };
+      });
     try {
       return await attempt();
     } catch (error) {
@@ -140,6 +161,7 @@ export class AuthService {
   private async linkIdentity(
     tx: Executor,
     identity: SignInIdentity,
+    termsVersion: string,
   ): Promise<{ user: User; isNew: boolean }> {
     const [known] = await tx
       .select({ id: userIdentities.id, userId: userIdentities.userId, email: userIdentities.email })
@@ -169,7 +191,10 @@ export class AuthService {
       : undefined;
     const user =
       existing ??
-      (await this.users.create({ email: verifiedEmail, displayName: identity.name }, tx));
+      (await this.users.create(
+        { email: verifiedEmail, displayName: identity.name, termsVersion },
+        tx,
+      ));
     await tx.insert(userIdentities).values({
       userId: user.id,
       provider: identity.provider,

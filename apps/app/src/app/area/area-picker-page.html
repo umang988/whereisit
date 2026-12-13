@@ -4,6 +4,10 @@
     <ion-buttons slot="start">
       <ion-back-button [defaultHref]="nextUrl()" [text]="m.common.back" />
     </ion-buttons>
+    } @else if (mode() === 'pick') {
+    <ion-buttons slot="start">
+      <ion-button (click)="cancel()">{{ m.common.cancel }}</ion-button>
+    </ion-buttons>
     }
     <ion-title role="heading" aria-level="1">{{ title() }}</ion-title>
   </ion-toolbar>
@@ -45,8 +49,8 @@
       }
     </p>
     }
-    <h2>{{ m.area.picker.heading }}</h2>
-    <p class="muted">{{ m.area.picker.intro }}</p>
+    <h2>{{ mode() === 'pick' ? m.area.picker.homeHeading : m.area.picker.heading }}</h2>
+    <p class="muted">{{ mode() === 'pick' ? m.area.picker.homeIntro : m.area.picker.intro }}</p>
 
     <ion-button
       class="locate"

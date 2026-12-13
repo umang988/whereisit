@@ -59,4 +59,12 @@ describe('GeoService (database)', () => {
   it('returns null outside every locality', async () => {
     await expect(geo.resolveLocality({ lat: 19.076, lng: 72.8777 })).resolves.toBeNull();
   });
+
+  it('finds a locality with its city by id', async () => {
+    const [baner] = (await geo.listLocalities('pune')).filter((l) => l.slug === 'baner');
+    const area = await geo.findArea(baner.id, { activeOnly: true });
+    expect(area?.locality).toEqual(baner);
+    expect(area?.city).toMatchObject({ slug: 'pune', name: 'Pune', state: 'Maharashtra' });
+    await expect(geo.findArea('0193a000-0000-7000-8000-00000000ffff')).resolves.toBeNull();
+  });
 });

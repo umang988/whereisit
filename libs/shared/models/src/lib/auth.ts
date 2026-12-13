@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ApiErrorDto } from './errors';
+import type { MeDto } from './users';
 
 export const USER_ROLES = ['user', 'vendor_owner', 'moderator', 'admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
@@ -28,12 +29,22 @@ export const otpCodeSchema = z
 
 const idTokenSchema = z.string().min(20).max(8192);
 
+/**
+ * The version of the terms of use and community guidelines the person saw
+ * (MOD-05): the date they were published. The sign-in screen says that
+ * continuing accepts them, so every sign-in carries the version, and the API
+ * records it with the sign-in. The app owns the current version, next to the
+ * text itself (`TERMS_VERSION` in apps/app).
+ */
+export const termsVersionSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Unknown terms version');
+
 export const emailCodeStartSchema = z.object({ email: emailSchema });
 export type EmailCodeStartRequest = z.input<typeof emailCodeStartSchema>;
 
 export const emailCodeVerifySchema = z.object({
   email: emailSchema,
   code: otpCodeSchema,
+  termsVersion: termsVersionSchema,
   tokenTransport: tokenTransportSchema.default('cookie'),
 });
 export type EmailCodeVerifyRequest = z.input<typeof emailCodeVerifySchema>;
@@ -41,6 +52,7 @@ export type EmailCodeVerifyRequest = z.input<typeof emailCodeVerifySchema>;
 export const googleSignInSchema = z.object({
   /** The ID token from Google sign-in (native plugin or the web button). */
   idToken: idTokenSchema,
+  termsVersion: termsVersionSchema,
   tokenTransport: tokenTransportSchema.default('cookie'),
 });
 export type GoogleSignInRequest = z.input<typeof googleSignInSchema>;
@@ -55,6 +67,7 @@ export const appleSignInSchema = z.object({
   nonce: z.string().min(16).max(128),
   /** Apple sends the person's name only on their first sign-in, outside the token. */
   displayName: z.string().trim().min(1).max(60).optional(),
+  termsVersion: termsVersionSchema,
   tokenTransport: tokenTransportSchema.default('cookie'),
 });
 export type AppleSignInRequest = z.input<typeof appleSignInSchema>;
@@ -65,20 +78,15 @@ export const refreshTokenBodySchema = z
   .optional();
 export type RefreshTokenRequest = z.input<typeof refreshTokenBodySchema>;
 
-/** The signed-in person, as they see themselves. */
-export interface MeDto {
-  id: string;
-  /** Verified email, or null (for example an Apple sign-in that hid the address and matched no account). */
-  email: string | null;
-  displayName: string | null;
-  roles: UserRole[];
-}
-
-export interface EmailCodeSentDto {
-  /** The same answer whether or not the address has an account. */
+/** A code was sent (by email for sign-in, by WhatsApp for the phone check). */
+export interface CodeSentDto {
   expiresInSeconds: number;
+  /** Offer "Resend" after this long. */
   resendAfterSeconds: number;
 }
+
+/** The same answer whether or not the address has an account. */
+export type EmailCodeSentDto = CodeSentDto;
 
 export interface AuthSessionDto {
   /** Send as `Authorization: Bearer <token>`. Short-lived: refresh before `accessTokenExpiresAt`. */
@@ -103,6 +111,9 @@ export interface AuthSessionDto {
  *   retry once with the newest token (on the web the browser already has it).
  * - `account_suspended` (403), `forbidden` (403).
  * - `provider_not_configured` (503), `email_not_sent` (503): offer another way, or retry later.
+ * - `phone_taken` (409): the number is verified on another account; offer support.
+ * - `phone_already_verified` (409): this account already has a verified phone.
+ * - `whatsapp_not_sent` (503): the code couldn't be sent; retry later.
  */
 export type AuthErrorCode =
   | 'code_wrong'
@@ -115,7 +126,10 @@ export type AuthErrorCode =
   | 'account_suspended'
   | 'forbidden'
   | 'provider_not_configured'
-  | 'email_not_sent';
+  | 'email_not_sent'
+  | 'phone_taken'
+  | 'phone_already_verified'
+  | 'whatsapp_not_sent';
 
 export interface AuthErrorDto extends ApiErrorDto {
   code: AuthErrorCode;

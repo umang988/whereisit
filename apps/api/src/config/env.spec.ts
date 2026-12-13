@@ -1,4 +1,9 @@
-import { DEV_AUTH_HASH_SECRET, DEV_AUTH_TOKEN_SECRET, validateEnv } from './env';
+import {
+  DEV_AUTH_HASH_SECRET,
+  DEV_AUTH_TOKEN_SECRET,
+  DEV_FIELD_ENCRYPTION_KEY,
+  validateEnv,
+} from './env';
 
 const base = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' };
 
@@ -18,6 +23,13 @@ describe('validateEnv', () => {
       EMAIL_TRANSPORT: 'console',
       EMAIL_FROM: 'WhereIsIt <no-reply@localhost>',
       AWS_REGION: 'ap-south-1',
+      FIELD_ENCRYPTION_KEY: DEV_FIELD_ENCRYPTION_KEY,
+      WHATSAPP_TRANSPORT: 'console',
+      WHATSAPP_PHONE_NUMBER_ID: '',
+      WHATSAPP_ACCESS_TOKEN: '',
+      WHATSAPP_TEMPLATE_NAME: '',
+      WHATSAPP_TEMPLATE_LANGUAGE: 'en',
+      WHATSAPP_GRAPH_VERSION: 'v23.0',
     });
   });
 
@@ -49,6 +61,19 @@ describe('validateEnv', () => {
     );
   });
 
+  it('needs a 32-byte encryption key', () => {
+    const sixteenBytes = Buffer.alloc(16, 1).toString('base64');
+    expect(() => validateEnv({ ...base, FIELD_ENCRYPTION_KEY: sixteenBytes })).toThrow(
+      'FIELD_ENCRYPTION_KEY must be 32 bytes',
+    );
+  });
+
+  it('needs the WhatsApp account details for the Cloud API', () => {
+    expect(() => validateEnv({ ...base, WHATSAPP_TRANSPORT: 'cloud-api' })).toThrow(
+      'WHATSAPP_ACCESS_TOKEN is required for cloud-api',
+    );
+  });
+
   describe('in production', () => {
     const production = {
       ...base,
@@ -57,6 +82,11 @@ describe('validateEnv', () => {
       AUTH_HASH_SECRET: 'h'.repeat(40),
       EMAIL_TRANSPORT: 'ses',
       EMAIL_FROM: 'WhereIsIt <no-reply@whereisit.example>',
+      FIELD_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      WHATSAPP_TRANSPORT: 'cloud-api',
+      WHATSAPP_PHONE_NUMBER_ID: '123456789012345',
+      WHATSAPP_ACCESS_TOKEN: 'EAAG-test-token',
+      WHATSAPP_TEMPLATE_NAME: 'phone_code',
     };
 
     it('accepts a complete configuration', () => {
@@ -69,6 +99,9 @@ describe('validateEnv', () => {
       ['AUTH_HASH_SECRET', { AUTH_HASH_SECRET: 't'.repeat(40) }],
       ['EMAIL_TRANSPORT', { EMAIL_TRANSPORT: 'console' }],
       ['EMAIL_FROM', { EMAIL_FROM: undefined }],
+      ['FIELD_ENCRYPTION_KEY', { FIELD_ENCRYPTION_KEY: undefined }],
+      ['WHATSAPP_TRANSPORT', { WHATSAPP_TRANSPORT: 'console' }],
+      ['WHATSAPP_TEMPLATE_NAME', { WHATSAPP_TEMPLATE_NAME: undefined }],
     ])('refuses a missing or development %s', (name, override) => {
       expect(() => validateEnv({ ...production, ...override })).toThrow(name);
     });

@@ -1,10 +1,13 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { CityDto, LocalityDto } from '@whereisit/shared-models';
+import type { CityDto, LocalityDto, MeDto } from '@whereisit/shared-models';
 import { firstValueFrom, TimeoutError } from 'rxjs';
 import { AuthApi, CatalogApi, GeoApi, HealthApi, provideApiClient, UsersApi } from './api-client';
 import { ApiError, apiErrorKind, toApiError } from './api-error';
+
+/** A published terms version, as the app sends it. */
+const TERMS_VERSION = '2026-12-13';
 
 const pune: CityDto = {
   id: '01936f6c-0000-7000-8000-000000000001',
@@ -107,7 +110,17 @@ describe('AuthApi and UsersApi', () => {
     accessTokenExpiresAt: '2026-12-13T10:15:00.000Z',
     refreshTokenExpiresAt: '2027-02-11T10:00:00.000Z',
     isNewUser: true,
-    user: { id: 'u1', email: 'a@example.com', displayName: null, roles: ['user'] },
+    user: {
+      id: 'u1',
+      email: 'a@example.com',
+      displayName: null,
+      roles: ['user'],
+      homeArea: null,
+      inCitySince: null,
+      bornHere: false,
+      phone: null,
+      termsVersion: TERMS_VERSION,
+    } satisfies MeDto,
   };
 
   it('posts sign-in requests with credentials, so the web gets its cookie', async () => {
@@ -119,7 +132,7 @@ describe('AuthApi and UsersApi', () => {
     expect(await sent).toEqual({ expiresInSeconds: 600, resendAfterSeconds: 30 });
 
     const verified = firstValueFrom(
-      auth.verifyEmailCode({ email: 'a@example.com', code: '123456' }),
+      auth.verifyEmailCode({ email: 'a@example.com', code: '123456', termsVersion: TERMS_VERSION }),
     );
     const verify = http.expectOne({ method: 'POST', url: '/api/auth/email/verify' });
     expect(verify.request.withCredentials).toBe(true);
@@ -146,9 +159,45 @@ describe('AuthApi and UsersApi', () => {
     expect(await me).toEqual(session.user);
   });
 
+  it('saves the profile with PUT and runs the phone check', async () => {
+    const { users, http } = setUp();
+    const profile = {
+      displayName: 'Asha',
+      homeLocalityId: baner.id,
+      inCitySince: '2024-06',
+      bornHere: false,
+    };
+    const saved = firstValueFrom(users.updateProfile(profile));
+    const put = http.expectOne({ method: 'PUT', url: '/api/me/profile' });
+    expect(put.request.body).toEqual(profile);
+    put.flush(session.user);
+    expect(await saved).toEqual(session.user);
+
+    const sent = firstValueFrom(users.startPhoneCheck({ phone: '9876543210' }));
+    const start = http.expectOne({ method: 'POST', url: '/api/me/phone/start' });
+    expect(start.request.body).toEqual({ phone: '9876543210' });
+    start.flush({ expiresInSeconds: 600, resendAfterSeconds: 45 });
+    expect(await sent).toEqual({ expiresInSeconds: 600, resendAfterSeconds: 45 });
+
+    const verified = firstValueFrom(users.verifyPhone({ phone: '9876543210', code: '123456' }));
+    http
+      .expectOne({ method: 'POST', url: '/api/me/phone/verify' })
+      .flush(
+        { statusCode: 409, code: 'phone_taken', message: 'Taken' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    expect(await verified.catch((e: unknown) => e)).toMatchObject({
+      kind: 'other',
+      status: 409,
+      code: 'phone_taken',
+    });
+  });
+
   it('surfaces the reason code of a failed sign-in', async () => {
     const { auth, http } = setUp();
-    const result = firstValueFrom(auth.verifyEmailCode({ email: 'a@example.com', code: '000000' }));
+    const result = firstValueFrom(
+      auth.verifyEmailCode({ email: 'a@example.com', code: '000000', termsVersion: TERMS_VERSION }),
+    );
     http
       .expectOne('/api/auth/email/verify')
       .flush(

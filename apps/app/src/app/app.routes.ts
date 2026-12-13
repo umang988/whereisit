@@ -1,9 +1,10 @@
 import type { Route } from '@angular/router';
 import { areaRequiredGuard } from './area/area-guard';
+import { signedInGuard } from './auth/signed-in-guard';
 
 /**
  * Every screen can be read without an account (AUTH-01). Sign-in is asked for
- * only at the first post, suggestion or vote, from S04.
+ * only when an action needs it, through `AuthGate`.
  */
 export const appRoutes: Route[] = [
   {
@@ -15,6 +16,16 @@ export const appRoutes: Route[] = [
     path: 'area',
     loadComponent: () => import('./area/area-picker-page').then((m) => m.AreaPickerPage),
     data: { mode: 'change' },
+  },
+  {
+    path: 'terms',
+    loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
+    data: { doc: 'terms' },
+  },
+  {
+    path: 'guidelines',
+    loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
+    data: { doc: 'guidelines' },
   },
   {
     path: '',
@@ -35,6 +46,12 @@ export const appRoutes: Route[] = [
       {
         path: 'profile',
         loadComponent: () => import('./profile/profile-page').then((m) => m.ProfilePage),
+      },
+      {
+        path: 'profile/edit',
+        canActivate: [signedInGuard],
+        loadComponent: () =>
+          import('./profile/edit-profile-page').then((m) => m.EditProfilePage),
       },
     ],
   },

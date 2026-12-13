@@ -26,6 +26,12 @@ export interface LocalityDto {
   centroid: LatLng;
 }
 
+/** A locality with its city: someone's home area, for example. */
+export interface AreaDto {
+  city: CityDto;
+  locality: LocalityDto;
+}
+
 export const latLngQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),

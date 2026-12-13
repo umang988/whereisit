@@ -1,6 +1,8 @@
-import type { CityDto, LocalityDto } from '@whereisit/shared-models';
+import { ApiError, type ApiErrorKind } from '@whereisit/api-client';
+import type { AuthSessionDto, CityDto, LocalityDto, MeDto } from '@whereisit/shared-models';
 import type { SelectedArea } from '../area/area-store';
 import type { KeyValueStorage } from '../area/key-value-storage';
+import type { RefreshTokenStore } from '../auth/refresh-token-store';
 
 /** Test data and fakes shared by the app's specs. */
 
@@ -64,5 +66,62 @@ export class MemoryStorage implements KeyValueStorage {
 
   async remove(key: string): Promise<void> {
     this.values.delete(key);
+  }
+}
+
+/** A signed-in person with a profile and no verified phone. */
+export const asha: MeDto = {
+  id: '0193a000-0000-7000-8000-0000000000a1',
+  email: 'asha@example.com',
+  displayName: 'Asha Rao',
+  roles: ['user'],
+  homeArea: banerArea,
+  inCitySince: '2024-06',
+  bornHere: false,
+  phone: null,
+  termsVersion: '2026-12-13',
+};
+
+let tokenCount = 0;
+
+/** A JWT-shaped access token (unsigned) carrying `iat` and `exp`, as the API issues them. */
+export function fakeAccessToken(lifetimeSeconds = 900): string {
+  const iat = Math.floor(Date.now() / 1000);
+  const encode = (value: object) =>
+    btoa(JSON.stringify(value)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  return `${encode({ alg: 'HS256' })}.${encode({ sub: 'u', n: ++tokenCount, iat, exp: iat + lifetimeSeconds })}.sig`;
+}
+
+/** A sign-in or refresh answer. */
+export function authSession(overrides: Partial<AuthSessionDto> = {}): AuthSessionDto {
+  return {
+    accessToken: fakeAccessToken(),
+    accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString(),
+    refreshTokenExpiresAt: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+    isNewUser: false,
+    user: asha,
+    ...overrides,
+  };
+}
+
+/** An API failure as the API client reports it. */
+export function apiError(kind: ApiErrorKind, status: number, body: object = {}): ApiError {
+  return new ApiError(kind, status, 'failed', [], body);
+}
+
+/** In-memory stand-in for the Keystore or Keychain. */
+export class MemoryTokenStore implements RefreshTokenStore {
+  constructor(public token: string | null = null) {}
+
+  async read(): Promise<string | null> {
+    return this.token;
+  }
+
+  async write(token: string): Promise<void> {
+    this.token = token;
+  }
+
+  async clear(): Promise<void> {
+    this.token = null;
   }
 }

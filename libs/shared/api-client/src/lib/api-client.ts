@@ -10,6 +10,7 @@ import type {
   AuthSessionDto,
   CategoryDto,
   CityDto,
+  CodeSentDto,
   EmailCodeSentDto,
   EmailCodeStartRequest,
   EmailCodeVerifyRequest,
@@ -18,6 +19,9 @@ import type {
   LatLng,
   LocalityDto,
   MeDto,
+  PhoneCheckStartRequest,
+  PhoneCheckVerifyRequest,
+  UpdateProfileRequest,
 } from '@whereisit/shared-models';
 import type { Observable } from 'rxjs';
 import { apiCall } from './api-error';
@@ -43,6 +47,10 @@ abstract class ApiResource {
     return this.http
       .post<T>(`${this.baseUrl}${path}`, body, { withCredentials })
       .pipe(apiCall<T>());
+  }
+
+  protected put<T>(path: string, body: object): Observable<T> {
+    return this.http.put<T>(`${this.baseUrl}${path}`, body).pipe(apiCall<T>());
   }
 }
 
@@ -126,10 +134,28 @@ export class AuthApi extends ApiResource {
   }
 }
 
+/** The signed-in person: profile and phone check. Every call needs the access token. */
 export class UsersApi extends ApiResource {
-  /** The signed-in person. Needs the access token. */
   me(): Observable<MeDto> {
     return this.get<MeDto>('/me');
+  }
+
+  /** Saves the whole profile (AUTH-03). Answers with the updated person. */
+  updateProfile(request: UpdateProfileRequest): Observable<MeDto> {
+    return this.put<MeDto>('/me/profile', request);
+  }
+
+  /** Sends a code on WhatsApp to an Indian mobile number (AUTH-08). */
+  startPhoneCheck(request: PhoneCheckStartRequest): Observable<CodeSentDto> {
+    return this.post<CodeSentDto>('/me/phone/start', request);
+  }
+
+  /**
+   * Checks the code and links the number. Fails with code `phone_taken` when
+   * another account already has it. Answers with the updated person.
+   */
+  verifyPhone(request: PhoneCheckVerifyRequest): Observable<MeDto> {
+    return this.post<MeDto>('/me/phone/verify', request);
   }
 }
 

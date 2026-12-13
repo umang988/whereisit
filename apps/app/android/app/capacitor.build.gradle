@@ -11,6 +11,8 @@ dependencies {
     implementation project(':capacitor-app')
     implementation project(':capacitor-geolocation')
     implementation project(':capacitor-preferences')
+    implementation project(':capgo-capacitor-social-login')
+    implementation project(':capacitor-secure-storage-plugin')
 
 }
 

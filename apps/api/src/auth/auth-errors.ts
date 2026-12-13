@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   ServiceUnavailableException,
@@ -19,6 +20,9 @@ const STATUS: Record<AuthErrorCode, number> = {
   forbidden: 403,
   provider_not_configured: 503,
   email_not_sent: 503,
+  phone_taken: 409,
+  phone_already_verified: 409,
+  whatsapp_not_sent: 503,
 };
 
 const MESSAGE: Record<AuthErrorCode, string> = {
@@ -33,6 +37,9 @@ const MESSAGE: Record<AuthErrorCode, string> = {
   forbidden: "You don't have access to this.",
   provider_not_configured: "This sign-in option isn't available right now.",
   email_not_sent: "We couldn't send the email. Try again in a minute.",
+  phone_taken: 'This number is already verified on another account. Contact support for help.',
+  phone_already_verified: 'Your account already has a verified phone.',
+  whatsapp_not_sent: "We couldn't send the WhatsApp message. Try again in a minute.",
 };
 
 /** An HTTP error whose body carries an `AuthErrorCode` the app can act on. */
@@ -48,6 +55,8 @@ export function authError(
       return new UnauthorizedException(body);
     case 403:
       return new ForbiddenException(body);
+    case 409:
+      return new ConflictException(body);
     default:
       return new ServiceUnavailableException(body);
   }

@@ -83,6 +83,8 @@ export const otpChallenges = pgTable(
     channel: otpChannel('channel').notNull(),
     /** Keyed hash of the address or number; the destination itself is not stored. */
     destinationHash: text('destination_hash').notNull(),
+    /** The signed-in account a phone code was sent for. Null for sign-in codes. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
     /** Keyed hash of the challenge id and the code. */
     codeHash: text('code_hash').notNull(),
     attempts: integer('attempts').notNull().default(0),
@@ -90,5 +92,8 @@ export const otpChallenges = pgTable(
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index('otp_challenges_destination_idx').on(t.destinationHash, t.purpose, t.createdAt)],
+  (t) => [
+    index('otp_challenges_destination_idx').on(t.destinationHash, t.purpose, t.createdAt),
+    index('otp_challenges_user_idx').on(t.userId, t.purpose, t.createdAt),
+  ],
 );

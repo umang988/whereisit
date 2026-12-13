@@ -23,6 +23,16 @@ export class AreaPickerModel {
 
   readonly cities = rxResource({ stream: () => this.geo.cities() });
 
+  /**
+   * The area the picker starts from and ticks: by default the browsing area;
+   * the page sets another when choosing something else, such as a home area.
+   */
+  readonly current = signal<SelectedArea | null | undefined>(undefined);
+  private readonly reference = computed(() => {
+    const current = this.current();
+    return current === undefined ? this.store.area() : current;
+  });
+
   /** undefined: not chosen yet (use the default); null: the person asked to change city. */
   private readonly chosenCitySlug = signal<string | null | undefined>(undefined);
 
@@ -30,14 +40,14 @@ export class AreaPickerModel {
     this.cities.hasValue() ? this.cities.value() : [],
   );
 
-  /** The chosen city; by default the saved area's city, or the only open city. */
+  /** The chosen city; by default the current area's city, or the only open city. */
   readonly city = computed<CityDto | null>(() => {
     const cities = this.cityList();
     const chosen = this.chosenCitySlug();
     const slug =
       chosen !== undefined
         ? chosen
-        : (this.store.area()?.city.slug ?? (cities.length === 1 ? cities[0].slug : null));
+        : (this.reference()?.city.slug ?? (cities.length === 1 ? cities[0].slug : null));
     return cities.find((c) => c.slug === slug) ?? null;
   });
 
@@ -64,7 +74,7 @@ export class AreaPickerModel {
     return this.city() ? 'choose-locality' : 'choose-city';
   });
 
-  readonly selectedLocalityId = computed(() => this.store.area()?.locality.id ?? null);
+  readonly selectedLocalityId = computed(() => this.reference()?.locality.id ?? null);
 
   readonly locating = signal(false);
   readonly locateOutcome = signal<LocateOutcome | null>(null);

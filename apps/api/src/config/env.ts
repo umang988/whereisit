@@ -21,6 +21,11 @@ const commaList = (fallback = '') =>
 export const DEV_AUTH_TOKEN_SECRET = 'dev-only-auth-token-secret-not-for-production';
 export const DEV_AUTH_HASH_SECRET = 'dev-only-auth-hash-secret-not-for-production';
 const DEV_EMAIL_FROM = 'WhereIsIt <no-reply@localhost>';
+/** 32 bytes, base64. Development and test only. */
+export const DEV_FIELD_ENCRYPTION_KEY = Buffer.from(
+  'dev-only-field-key-not-for-prod!',
+  'utf8',
+).toString('base64');
 
 const secret = (name: string, fallback: string) =>
   z.string().min(32, `${name} must be at least 32 characters`).default(fallback);
@@ -58,6 +63,33 @@ export const envSchema = z
     EMAIL_FROM: z.string().min(3).default(DEV_EMAIL_FROM),
     /** SES region. Credentials come from the standard AWS chain (an IAM role in production). */
     AWS_REGION: z.string().min(1).default('ap-south-1'),
+
+    /**
+     * AES-256-GCM key for personal fields stored encrypted, such as phone
+     * numbers: 32 bytes, base64. Keep it in the secrets manager; losing it
+     * makes those fields unreadable (lookups use AUTH_HASH_SECRET instead).
+     */
+    FIELD_ENCRYPTION_KEY: z
+      .string()
+      .default(DEV_FIELD_ENCRYPTION_KEY)
+      .refine(
+        (value) => Buffer.from(value, 'base64').length === 32,
+        'FIELD_ENCRYPTION_KEY must be 32 bytes, base64-encoded',
+      ),
+
+    /** `console` logs phone codes (development); `cloud-api` sends them through Meta's WhatsApp Cloud API. */
+    WHATSAPP_TRANSPORT: z.enum(['console', 'cloud-api']).default('console'),
+    /** The business phone number's ID in WhatsApp Manager (not the number itself). */
+    WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
+    /** A system user's access token with `whatsapp_business_messaging`. */
+    WHATSAPP_ACCESS_TOKEN: z.string().default(''),
+    /** The approved authentication template with a copy-code button. */
+    WHATSAPP_TEMPLATE_NAME: z.string().default(''),
+    WHATSAPP_TEMPLATE_LANGUAGE: z.string().min(2).default('en'),
+    WHATSAPP_GRAPH_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/, 'WHATSAPP_GRAPH_VERSION looks like v23.0')
+      .default('v23.0'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -77,6 +109,24 @@ export const envSchema = z
     }
     if (env.EMAIL_FROM === DEV_EMAIL_FROM) {
       problem('EMAIL_FROM', 'Set the sender address in production');
+    }
+    if (env.FIELD_ENCRYPTION_KEY === DEV_FIELD_ENCRYPTION_KEY) {
+      problem('FIELD_ENCRYPTION_KEY', 'Set a real key in production');
+    }
+    if (env.WHATSAPP_TRANSPORT !== 'cloud-api') {
+      problem('WHATSAPP_TRANSPORT', 'Production sends phone codes through the WhatsApp Cloud API');
+    }
+  })
+  .superRefine((env, ctx) => {
+    if (env.WHATSAPP_TRANSPORT !== 'cloud-api') return;
+    for (const name of [
+      'WHATSAPP_PHONE_NUMBER_ID',
+      'WHATSAPP_ACCESS_TOKEN',
+      'WHATSAPP_TEMPLATE_NAME',
+    ] as const) {
+      if (!env[name]) {
+        ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required for cloud-api` });
+      }
     }
   });
 

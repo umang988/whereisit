@@ -16,6 +16,14 @@ const config: CapacitorConfig = {
   appName: 'WhereIsIt',
   webDir: '../../dist/apps/app/browser',
   ...(liveReloadUrl ? { server: { url: liveReloadUrl, cleartext: true } } : {}),
+  plugins: {
+    // The sign-in providers we offer; the others are off at run time. The Android
+    // build leaves their SDKs out through android/gradle.properties.
+    SocialLogin: {
+      providers: { google: true, apple: true, facebook: false, twitter: false },
+      logLevel: 1,
+    },
+  },
 };
 
 export default config;

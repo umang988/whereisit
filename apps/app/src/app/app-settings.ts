@@ -9,6 +9,33 @@ export const appSettings = {
    */
   apiBaseUrl: '/api',
 
+  /**
+   * Sign-in options. Each stays hidden until its IDs are set; the email code
+   * always works. The API needs the same IDs in GOOGLE_CLIENT_IDS and
+   * APPLE_CLIENT_IDS.
+   */
+  auth: {
+    google: {
+      /** OAuth client of type "Web application": the web button, and Android's server client ID. */
+      webClientId: '',
+      /** OAuth client of type "iOS". */
+      iosClientId: '',
+    },
+    apple: {
+      /** Sign in with Apple on iOS, through the system sheet (needs the capability in Xcode). */
+      ios: false,
+      /** For the web: the Services ID, and the return URL registered for it (an https page). */
+      webServicesId: '',
+      webRedirectUrl: '',
+    },
+  },
+
+  /**
+   * Where "Contact support" writes to. A reserved placeholder (.invalid) until
+   * the domain is chosen (PRD §14, question 3), so no mail goes to a stranger.
+   */
+  supportEmail: 'support@whereisit.invalid',
+
   deepLinks: {
     /** Custom URL scheme, for example `whereisit://requests/123`. */
     scheme: 'whereisit',

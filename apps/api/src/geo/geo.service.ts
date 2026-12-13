@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { CityDto, LatLng, LocalityDto } from '@whereisit/shared-models';
+import type { AreaDto, CityDto, LatLng, LocalityDto } from '@whereisit/shared-models';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { DB, type Database } from '../db/database';
 import { cities, localities } from '../db/schema';
@@ -43,6 +43,43 @@ export class GeoService {
       .where(and(eq(localities.cityId, city.id), eq(localities.isActive, true)))
       .orderBy(asc(localities.name));
     return rows.map((row) => ({ ...row, citySlug }));
+  }
+
+  /**
+   * A locality with its city, by locality id. With `activeOnly`, only one people
+   * can pick now (active, in a launched city); without it, also one retired
+   * since, so a saved home area still shows.
+   */
+  async findArea(localityId: string, { activeOnly = false } = {}): Promise<AreaDto | null> {
+    const [row] = await this.db
+      .select({
+        locality: {
+          id: localities.id,
+          slug: localities.slug,
+          name: localities.name,
+          centroid: localities.centroid,
+        },
+        city: {
+          id: cities.id,
+          slug: cities.slug,
+          name: cities.name,
+          state: cities.state,
+          centroid: cities.centroid,
+        },
+      })
+      .from(localities)
+      .innerJoin(cities, eq(cities.id, localities.cityId))
+      .where(
+        activeOnly
+          ? and(
+              eq(localities.id, localityId),
+              eq(localities.isActive, true),
+              eq(cities.isLaunched, true),
+            )
+          : eq(localities.id, localityId),
+      )
+      .limit(1);
+    return row ? { city: row.city, locality: { ...row.locality, citySlug: row.city.slug } } : null;
   }
 
   /**

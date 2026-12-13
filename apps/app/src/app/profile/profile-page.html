@@ -1,0 +1,111 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title role="heading" aria-level="1">{{ m.profile.title }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @switch (session.status()) {
+    @case ('restoring') {
+      <wi-list-skeleton />
+    }
+    @case ('signed-out') {
+      @if (session.restoreFailed()) {
+        <wi-error-state [error]="offline" (retry)="session.restore()" />
+      } @else {
+        <section class="signed-out">
+          <h2>{{ m.profile.signedOut.title }}</h2>
+          <p>{{ m.profile.signedOut.message }}</p>
+          <ion-button class="sign-in" expand="block" (click)="signIn()">
+            {{ m.profile.signedOut.signIn }}
+          </ion-button>
+        </section>
+      }
+    }
+    @case ('signed-in') {
+      @if (session.user(); as user) {
+        <section class="me">
+          <div class="avatar" aria-hidden="true">
+            @if (initial()) {
+              {{ initial() }}
+            } @else {
+              <ion-icon name="person-circle-outline" />
+            }
+          </div>
+          <div class="who">
+            <h2>{{ user.displayName || m.profile.noName }}</h2>
+            @if (tenure()) {
+              <p>{{ tenure() }}</p>
+            }
+            @if (home()) {
+              <p>{{ home() }}</p>
+            }
+          </div>
+        </section>
+
+        <ion-list inset>
+          <ion-item button [detail]="true" (click)="edit()">
+            <ion-icon slot="start" name="create-outline" aria-hidden="true" />
+            <ion-label>{{ m.profile.edit }}</ion-label>
+          </ion-item>
+          @if (user.phone; as phone) {
+            <ion-item class="phone">
+              <ion-icon slot="start" name="shield-checkmark-outline" aria-hidden="true" />
+              <ion-label>
+                <h2>{{ m.profile.phone }}</h2>
+                <p>{{ m.profile.phoneVerified(phone.masked) }}</p>
+              </ion-label>
+            </ion-item>
+          } @else {
+            <ion-item class="phone" button [detail]="true" (click)="verifyPhone()">
+              <ion-icon slot="start" name="call-outline" aria-hidden="true" />
+              <ion-label>
+                <h2>{{ m.profile.verifyPhone }}</h2>
+                <p>{{ m.profile.phoneNotVerified }}</p>
+              </ion-label>
+            </ion-item>
+          }
+        </ion-list>
+      }
+    }
+  }
+
+  <ion-list inset>
+    <ion-item button [detail]="true" (click)="changeArea()">
+      <ion-icon slot="start" name="location-outline" aria-hidden="true" />
+      <ion-label>
+        <h2>{{ m.profile.yourArea }}</h2>
+        <p>{{ areaName() }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+
+  <ion-list inset>
+    <ion-item button [detail]="true" routerLink="/guidelines">
+      <ion-icon slot="start" name="people-outline" aria-hidden="true" />
+      <ion-label>{{ m.profile.guidelines }}</ion-label>
+    </ion-item>
+    <ion-item button [detail]="true" routerLink="/terms">
+      <ion-icon slot="start" name="document-text-outline" aria-hidden="true" />
+      <ion-label>{{ m.profile.terms }}</ion-label>
+    </ion-item>
+  </ion-list>
+
+  @if (session.signedIn()) {
+    <ion-list inset class="account">
+      <ion-list-header>
+        <ion-label>{{ m.profile.account }}</ion-label>
+      </ion-list-header>
+      <ion-item button [detail]="false" (click)="signOut()">
+        <ion-icon slot="start" name="log-out-outline" aria-hidden="true" />
+        <ion-label>{{ m.profile.signOut }}</ion-label>
+      </ion-item>
+      <ion-item button [detail]="false" (click)="signOutEverywhere()">
+        <ion-icon slot="start" name="phone-portrait-outline" aria-hidden="true" />
+        <ion-label>{{ m.profile.signOutEverywhere }}</ion-label>
+      </ion-item>
+    </ion-list>
+  }
+
+  <p class="about">{{ m.profile.about }}</p>
+</ion-content>
