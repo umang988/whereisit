@@ -11,6 +11,10 @@ export type ApiErrorKind =
   | 'network'
   /** The request failed validation (400). `issues` lists each problem. */
   | 'invalid'
+  /** No valid access token (401). `code` says whether to refresh or sign in again. */
+  | 'unauthorized'
+  /** Signed in, but not allowed (403), for example a suspended account. */
+  | 'forbidden'
   | 'not-found'
   | 'rate-limited'
   /** The API failed (5xx). Offer a retry. */
@@ -23,17 +27,24 @@ export class ApiError extends Error {
   /** HTTP status, or 0 when the server was never reached. */
   readonly status: number;
   readonly issues: readonly ValidationIssueDto[];
+  /** The server's machine-readable reason, such as `code_wrong` (see `AuthErrorCode`). */
+  readonly code: string | undefined;
+  /** The whole error body, for fields such as `attemptsLeft` or `retryAfterSeconds`. */
+  readonly body: unknown;
 
   constructor(
     kind: ApiErrorKind,
     status: number,
     message: string,
     issues: ValidationIssueDto[] = [],
+    body: unknown = undefined,
   ) {
     super(message);
     this.kind = kind;
     this.status = status;
     this.issues = issues;
+    this.body = body;
+    this.code = isRecord(body) && typeof body['code'] === 'string' ? body['code'] : undefined;
   }
 }
 
@@ -56,17 +67,18 @@ export function toApiError(error: unknown): unknown {
     isRecord(body) && typeof body['message'] === 'string' ? body['message'] : error.message;
 
   if (error.status === 0) return new ApiError('network', 0, error.message);
-  if (error.status === 400) {
-    const issues =
-      isRecord(body) && Array.isArray(body['issues'])
-        ? (body['issues'] as ValidationIssueDto[])
-        : [];
-    return new ApiError('invalid', 400, serverMessage, issues);
-  }
-  if (error.status === 404) return new ApiError('not-found', 404, serverMessage);
-  if (error.status === 429) return new ApiError('rate-limited', 429, serverMessage);
-  if (error.status >= 500) return new ApiError('server', error.status, serverMessage);
-  return new ApiError('other', error.status, serverMessage);
+  const issues =
+    isRecord(body) && Array.isArray(body['issues']) ? (body['issues'] as ValidationIssueDto[]) : [];
+  return new ApiError(kindOf(error.status), error.status, serverMessage, issues, body);
+}
+
+function kindOf(status: number): ApiErrorKind {
+  if (status === 400) return 'invalid';
+  if (status === 401) return 'unauthorized';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'not-found';
+  if (status === 429) return 'rate-limited';
+  return status >= 500 ? 'server' : 'other';
 }
 
 /** Request timeout. Generous, because many users are on a weak mobile signal. */

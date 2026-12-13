@@ -12,9 +12,9 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | FND-05 | Capacitor Android and iOS builds on real devices, deep links | Must | 3 | In progress (S02: projects and `whereisit://` deep links done; Android checked on a Galaxy S22, Android 16; iOS needs a Mac; https links need the domain) | R1 | S1 |
 | FND-06 | Sentry, structured logs, analytics event pipeline | Must | 3 | Idea | R1 | S1 |
 | AUTH-01 | Browse without an account; city and locality picker | Must | 3 | Done (S02) | R1 | S1 |
-| AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | Idea | R1 | S2 |
-| AUTH-06 | Sign in with an email code | Must | 3 | Idea | R1 | S2 |
-| AUTH-07 | Sessions with rotating refresh tokens; account linking | Must | 3 | Idea | R1 | S2 |
+| AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | In progress (S03: API checks Google and Apple tokens; native and web sign-in buttons in S04; needs the OAuth client IDs) | R1 | S2 |
+| AUTH-06 | Sign in with an email code | Must | 3 | In progress (S03: API done, codes, limits, console and SES senders; code screen with autofill and paste in S04; SES production access pending) | R1 | S2 |
+| AUTH-07 | Sessions with rotating refresh tokens; account linking | Must | 3 | In progress (S03: API done, rotation, reuse detection, linking by verified email, sign out everywhere; secure storage, refresh interceptor and the settings button in S04) | R1 | S2 |
 | AUTH-03 | Profile with time in the city | Must | 3 | Idea | R1 | S2 |
 | ASK-01 | Post a request | Must | 5 | Idea | R1 | S2 |
 | ASK-04 | Rate limits and content checks | Must | 3 | Idea | R1 | S2 |

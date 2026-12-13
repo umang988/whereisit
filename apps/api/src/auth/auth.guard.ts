@@ -1,0 +1,62 @@
+import {
+  type CanActivate,
+  createParamDecorator,
+  type ExecutionContext,
+  Injectable,
+  SetMetadata,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { UserRole } from '@whereisit/shared-models';
+import type { Request } from 'express';
+import { AccessTokens, type AuthUser } from './access-tokens';
+import { authError } from './auth-errors';
+
+const IS_PUBLIC = 'auth:isPublic';
+const REQUIRED_ROLES = 'auth:roles';
+
+/** Opens a controller or route to everyone. Everything else needs a valid access token. */
+export const Public = () => SetMetadata(IS_PUBLIC, true);
+
+/** Allows only callers with at least one of these roles. */
+export const Roles = (...roles: UserRole[]) => SetMetadata(REQUIRED_ROLES, roles);
+
+type AuthenticatedRequest = Request & { user?: AuthUser };
+
+/** The caller on a route that isn't `@Public()`. */
+export const CurrentUser = createParamDecorator((_: unknown, context: ExecutionContext) => {
+  const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
+  if (!user) throw new Error('@CurrentUser() used on a public route');
+  return user;
+});
+
+/**
+ * Global guard: every route needs `Authorization: Bearer <access token>` unless
+ * marked `@Public()`, so a forgotten decorator locks a route rather than opening it.
+ */
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly tokens: AccessTokens,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const [scheme, token] = (request.headers.authorization ?? '').split(' ');
+    const user = scheme === 'Bearer' && token ? await this.tokens.verify(token) : null;
+    if (!user) throw authError('access_token_invalid');
+    request.user = user;
+
+    const required = this.reflector.getAllAndOverride<UserRole[] | undefined>(
+      REQUIRED_ROLES,
+      targets,
+    );
+    if (required?.length && !required.some((role) => user.roles.includes(role))) {
+      throw authError('forbidden');
+    }
+    return true;
+  }
+}

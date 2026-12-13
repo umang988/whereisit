@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import type { CityDto, LocalityDto } from '@whereisit/shared-models';
 import { firstValueFrom, TimeoutError } from 'rxjs';
-import { CatalogApi, GeoApi, HealthApi, provideApiClient } from './api-client';
+import { AuthApi, CatalogApi, GeoApi, HealthApi, provideApiClient, UsersApi } from './api-client';
 import { ApiError, apiErrorKind, toApiError } from './api-error';
 
 const pune: CityDto = {
@@ -33,6 +33,8 @@ function setUp(baseUrl = '/api') {
     geo: TestBed.inject(GeoApi),
     catalog: TestBed.inject(CatalogApi),
     health: TestBed.inject(HealthApi),
+    auth: TestBed.inject(AuthApi),
+    users: TestBed.inject(UsersApi),
     http: controller,
   };
 }
@@ -99,12 +101,73 @@ describe('CatalogApi and HealthApi', () => {
   });
 });
 
+describe('AuthApi and UsersApi', () => {
+  const session = {
+    accessToken: 'access',
+    accessTokenExpiresAt: '2026-12-13T10:15:00.000Z',
+    refreshTokenExpiresAt: '2027-02-11T10:00:00.000Z',
+    isNewUser: true,
+    user: { id: 'u1', email: 'a@example.com', displayName: null, roles: ['user'] },
+  };
+
+  it('posts sign-in requests with credentials, so the web gets its cookie', async () => {
+    const { auth, http } = setUp();
+    const sent = firstValueFrom(auth.startEmailSignIn({ email: 'a@example.com' }));
+    const start = http.expectOne({ method: 'POST', url: '/api/auth/email/start' });
+    expect(start.request.body).toEqual({ email: 'a@example.com' });
+    start.flush({ expiresInSeconds: 600, resendAfterSeconds: 30 });
+    expect(await sent).toEqual({ expiresInSeconds: 600, resendAfterSeconds: 30 });
+
+    const verified = firstValueFrom(
+      auth.verifyEmailCode({ email: 'a@example.com', code: '123456' }),
+    );
+    const verify = http.expectOne({ method: 'POST', url: '/api/auth/email/verify' });
+    expect(verify.request.withCredentials).toBe(true);
+    verify.flush(session);
+    expect(await verified).toEqual(session);
+  });
+
+  it('sends the refresh token in the body on native, and nothing on the web', async () => {
+    const { auth, http } = setUp();
+    void firstValueFrom(auth.refresh('stored-refresh-token'));
+    expect(http.expectOne('/api/auth/refresh').request.body).toEqual({
+      refreshToken: 'stored-refresh-token',
+    });
+    void firstValueFrom(auth.refresh());
+    expect(http.expectOne('/api/auth/refresh').request.body).toEqual({});
+    void firstValueFrom(auth.signOut());
+    expect(http.expectOne({ method: 'POST', url: '/api/auth/sign-out' }).request.body).toEqual({});
+  });
+
+  it('reads the signed-in person', async () => {
+    const { users, http } = setUp();
+    const me = firstValueFrom(users.me());
+    http.expectOne({ method: 'GET', url: '/api/me' }).flush(session.user);
+    expect(await me).toEqual(session.user);
+  });
+
+  it('surfaces the reason code of a failed sign-in', async () => {
+    const { auth, http } = setUp();
+    const result = firstValueFrom(auth.verifyEmailCode({ email: 'a@example.com', code: '000000' }));
+    http
+      .expectOne('/api/auth/email/verify')
+      .flush(
+        { statusCode: 400, code: 'code_wrong', message: "That code isn't right.", attemptsLeft: 4 },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    const error = await result.catch((e: unknown) => e);
+    expect(error).toMatchObject({ kind: 'invalid', code: 'code_wrong', body: { attemptsLeft: 4 } });
+  });
+});
+
 describe('toApiError', () => {
   const http = (status: number, error: unknown = null) =>
     new HttpErrorResponse({ status, error, url: '/api/x' });
 
   it.each([
     [http(0), 'network', 0],
+    [http(401, { code: 'access_token_invalid' }), 'unauthorized', 401],
+    [http(403, { code: 'account_suspended' }), 'forbidden', 403],
     [http(404, { message: 'Missing' }), 'not-found', 404],
     [http(429), 'rate-limited', 429],
     [http(503, { status: 'error', database: 'down' }), 'server', 503],

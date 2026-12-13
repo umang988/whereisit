@@ -148,10 +148,10 @@ Key columns. All tables have `id` (UUID v7), `created_at` and `updated_at`.
 
 | Table | Notable columns |
 |---|---|
-| users | `email?`, `email_verified_at`, `phone_enc?` (encrypted), `phone_hash?` (unique, for lookup), `phone_verified_at`, `display_name`, `home_city_id`, `home_locality_id`, `in_city_since`, `is_native`, `status`, `deleted_at` |
+| users | `email?` (verified, unique), `email_verified_at`, `phone_enc?` (encrypted), `phone_hash?` (unique, for lookup), `phone_verified_at`, `display_name`, `roles` (array), `home_city_id`, `home_locality_id`, `in_city_since`, `is_native`, `status` (active, suspended), `deleted_at`. S03 created the email, name, roles and status columns; the rest arrive with their stories. |
 | user_identities | `user_id`, `provider` (google, apple, email), `provider_subject`, `email`; unique (`provider`, `provider_subject`) |
-| auth_sessions | `user_id`, `device_id`, `refresh_token_hash`, `family_id`, `expires_at`, `last_used_at`, `revoked_at` |
-| otp_challenges | `purpose` (sign_in, verify_phone), `channel` (email, whatsapp), `destination_hash`, `code_hash`, `attempts`, `expires_at`, `consumed_at` |
+| auth_sessions | One row per refresh token: `user_id`, `family_id` (one sign-in on one device), `refresh_token_hash` (SHA-256, unique), `expires_at`, `rotated_at`, `revoked_at`, `revoked_reason`. `device_id` joins when the devices table exists (S08). |
+| otp_challenges | `purpose` (sign_in, verify_phone), `channel` (email, whatsapp), `destination_hash` and `code_hash` (HMAC-SHA256 with a server secret), `attempts`, `expires_at`, `consumed_at`. Only the newest code for a destination is accepted. |
 | localities | `city_id`, `name`, `boundary geography(MultiPolygon)`, `centroid geography(Point)` |
 | requests | `author_id`, `city_id`, `locality_id`, `location geography(Point)` (never returned to clients), `title`, `body`, `category_id`, `urgency`, `budget_range`, `allow_business_responses`, `status` (open, answered, resolved, closed, removed), `resolved_answer_id`, `search tsvector` |
 | answers | `request_id`, `author_id`, `body`, `place_id?`, `knowledge_source` (regular, once, heard), `affiliation` (none, owner_or_staff, family_or_friend), `score`, `status` |
@@ -176,7 +176,8 @@ Key columns. All tables have `id` (UUID v7), `created_at` and `updated_at`.
 1. **Google or Apple:** the app gets an ID token from the native sign-in (or the web button) and sends it to the API. The API checks the signature, the audience (our client IDs), the issuer, the expiry and, for Apple, the nonce.
 2. **Email code:** `POST /auth/email/start` sends a 6-digit code through SES. It answers the same way whether or not the email has an account, and is rate-limited per email and network address. The code is stored hashed and is valid for 10 minutes. `POST /auth/email/verify` allows 5 attempts.
 3. The API looks up the identity (provider + subject). If there is none, it links to an existing user with the same verified email, or creates a new user. Apple's private relay addresses won't match an existing email; that's expected.
-4. It issues a 15-minute access token (JWT) and a 60-day opaque refresh token. Every refresh issues a new refresh token; reusing an old one revokes that device's whole session family. Mobile keeps the refresh token in the iOS Keychain or Android Keystore through a secure-storage plugin. The web uses an httpOnly, Secure, SameSite cookie.
+4. It issues a 15-minute access token (JWT, HS256) and a 60-day opaque refresh token. Every refresh issues a new refresh token; reusing an old one revokes that device's whole session family. A token rotated less than 30 seconds earlier gets `refresh_token_superseded` instead, without revoking: that is two refreshes racing (two tabs, a retry), not theft. Mobile asks for the refresh token in the response body (`tokenTransport: 'body'`) and keeps it in the iOS Keychain or Android Keystore through a secure-storage plugin. The web gets an httpOnly, Secure, SameSite=Strict cookie scoped to `/api/auth`, so the web app and the API must be on the same site.
+5. Every API route needs a valid access token unless it is marked public; role checks use the roles carried in the token.
 
 ### Phone check (once per account)
 1. Triggered by the first suggestion, vote or confirmation. The pending action is kept and completes after verification.

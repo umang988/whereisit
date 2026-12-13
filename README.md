@@ -44,6 +44,10 @@ npm run start:console   # http://localhost:4300
 
 The API's port is `API_PORT`, not `PORT`: Nx loads `.env` into every task, and Angular's dev server would take `PORT` for itself.
 
+### Signing in during development
+
+With `EMAIL_TRANSPORT=console` (the default) the API doesn't send email: it prints each sign-in email, code included, in its log. Ask for a code with `POST /api/auth/email/start`, read it from the API's output, then `POST /api/auth/email/verify`. Google and Apple sign-in stay off until `GOOGLE_CLIENT_IDS` and `APPLE_CLIENT_IDS` are set. Development has built-in auth secrets; production refuses to start without real ones (see `.env.example`).
+
 ### Android and iOS
 
 The native projects live in `apps/app/android` and `apps/app/ios` and are committed. Capacitor commands run from `apps/app` (the Nx targets do this for you).

@@ -6,9 +6,11 @@ import {
   type LocalityDto,
   slugSchema,
 } from '@whereisit/shared-models';
+import { Public } from '../auth/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { GeoService } from './geo.service';
 
+@Public()
 @Controller()
 export class GeoController {
   constructor(private readonly geo: GeoService) {}

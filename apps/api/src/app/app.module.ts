@@ -1,17 +1,29 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { CatalogModule } from '../catalog/catalog.module';
+import { RateLimitModule } from '../common/rate-limit';
 import { ConfigModule } from '../config/config.module';
 import type { Env } from '../config/env';
 import { DatabaseModule } from '../db/database.module';
 import { GeoModule } from '../geo/geo.module';
 import { HealthModule } from '../health/health.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AppModule,
-      imports: [ConfigModule.forRoot(env), DatabaseModule, HealthModule, GeoModule, CatalogModule],
+      imports: [
+        ConfigModule.forRoot(env),
+        DatabaseModule,
+        RateLimitModule,
+        AuthModule,
+        UsersModule,
+        HealthModule,
+        GeoModule,
+        CatalogModule,
+      ],
     };
   }
 }

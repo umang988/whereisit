@@ -116,3 +116,47 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - S03 is API-only. The client side of sign-in (S04) should add an `HttpInterceptor` for the access token and refresh; the API client classes go through `HttpClient`, so an interceptor covers them all. Add `unauthorized` to `ApiErrorKind` when 401s exist.
 - New API endpoints: add their DTOs to `libs/shared/models` and a method to the matching class in `libs/shared/api-client`.
 - Rate-limit responses (429) already map to `ApiError` kind `rate-limited`.
+
+### S03 Auth API: 2026-12-13, done
+
+**Built**
+- Tables (migration `0002_users_and_auth`): `users` (verified email, unique; display name; roles array; status), `user_identities` (unique provider + subject), `auth_sessions` (one row per refresh token, grouped in families), `otp_challenges`. The users module owns `users`; the auth module owns the other three.
+- Endpoints: `POST /api/auth/email/start` and `/email/verify` (AUTH-06), `/auth/google` and `/auth/apple` (AUTH-02, API side), `/auth/refresh`, `/auth/sign-out`, `/auth/sign-out-everywhere`, and `GET /api/me`.
+- Email codes: 6 digits, 10 minutes, 5 tries, counted atomically. Only the newest code for an address works. The address and code are stored only as HMAC-SHA256 hashes. Same answer whether or not the address has an account. Limits per address are counted from the challenges table, so they survive restarts: 30 s between codes, 5 an hour, 10 a day. A code whose email failed to send is deleted, so it doesn't count. `EmailSender` has a console adapter (development: the code is printed in the API log) and an SES v2 adapter (production).
+- Google and Apple: ID tokens are checked with `jose` against the providers' published keys: signature (RS256 only), issuer, audience (`GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`) and expiry. For Apple, the token must carry the SHA-256 hex of the nonce the app sends. A failure to fetch the keys is our problem (5xx), not a bad token (401). With no client IDs set, the option answers 503 `provider_not_configured`.
+- Account linking (AUTH-07): an identity already known signs into its account; otherwise a verified email joins the account with that email; otherwise a new account is created. Unverified emails never link. Runs in a transaction and retries once if two first sign-ins race.
+- Sessions: 15-minute HS256 access token (`sub`, `roles`, issuer and audience checked); 60-day opaque refresh token, stored as SHA-256 and replaced on every use. Presenting a rotated token revokes its whole family (`token_reuse`, logged as a warning). Suspended accounts are refused at sign-in, and refresh revokes their family.
+- Token delivery: `tokenTransport: 'cookie'` (default, web) sets an httpOnly, SameSite=Strict cookie `wi_refresh` scoped to `/api/auth` (Secure everywhere except `NODE_ENV=development`). `'body'` (Android and iOS) returns the token in the response. Refresh and sign-out answer the way the token arrived. A dead cookie is cleared.
+- Global `AuthGuard`: every route needs a Bearer access token unless `@Public()`; `@Roles()` and `@CurrentUser()`. Health, geo and catalog are marked public.
+- `RateLimiter` (in memory, fixed windows) with a 429 body `{ code: 'rate_limited', retryAfterSeconds }` plus a `Retry-After` header. Limits per network address, generous because of carrier NAT: 30 code emails an hour, 60 code checks and 60 Google or Apple sign-ins per 10 minutes. Refresh has no limit: its tokens can't be guessed.
+- Configuration: `AUTH_TOKEN_SECRET`, `AUTH_HASH_SECRET`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`, `EMAIL_TRANSPORT`, `EMAIL_FROM`, `AWS_REGION`, `TRUST_PROXY`. Development has defaults. Production refuses the development secrets, identical secrets, the console email adapter and the default sender.
+- Shared models: auth schemas and DTOs (`AuthSessionDto`, `MeDto`, `AuthErrorCode`), `ApiErrorDto`, `RateLimitedErrorDto`. API client: `AuthApi` and `UsersApi`; `ApiError` now carries the server's `code` and `body`, and has `unauthorized` (401) and `forbidden` (403) kinds.
+- Tests: API 81 (was 38), shared-models 29, api-client 20. Database tests cover codes, limits, linking, rotation, reuse, the grace window, sign-out and suspension. An HTTP test runs the web cookie flow and the native Google flow end to end through the real app configuration, including reuse detection (the "done when" check). The key reuse test was checked against a deliberately broken build and failed as it should. Google and Apple tokens are signed with a local key pair, so no network is needed.
+
+**Decisions** (inside ADR-0006, no new ADR)
+- 30-second grace window on refresh reuse: a token rotated less than 30 s earlier gets `refresh_token_superseded` (retry with the newest token) and the session stays up. Without it, two browser tabs refreshing together would sign the person out. Same idea as Auth0's reuse interval.
+- Refresh token in a cookie for the web and in the body for native, chosen per request by `tokenTransport`. The cookie is SameSite=Strict, so **the web app and the API must be on the same site** (for example `app.<domain>` and `api.<domain>`). Revisit if they end up on different sites.
+- HS256 with one secret: only this API verifies access tokens. Changing the secret only forces a refresh. Switch to asymmetric keys if another service needs to verify tokens.
+- Secure by default: the global guard locks any route that isn't marked `@Public()`.
+- `jose` for JWTs and the provider keys (one small dependency, no Passport); `@aws-sdk/client-sesv2` for email. Cookies are parsed by hand (one cookie), no `cookie-parser`.
+- Codes and addresses are hashed with HMAC keyed by `AUTH_HASH_SECRET`, with a prefix per kind (`email:`, `otp:`). Phone hashes in S04 should use `phone:`. That secret must never change once phones are stored.
+
+**Verified:** `npm run verify` green. The built API was run against a fresh in-memory PGlite database (migrated and seeded): email code from the console log, sign-in with cookie, `/me` with and without a token, refresh by cookie, public reads still open, Google answering `provider_not_configured`, 429 with `Retry-After` on an early resend, sign-out clearing the cookie.
+
+**Leftovers and follow-ups**
+- External setup before real sign-ins (ADR-0006 "Must do"): Google OAuth client IDs (web, Android with SHA-1s, iOS); Apple bundle ID and web Services ID; SES production access, a verified sending domain with SPF, DKIM and DMARC, and an IAM role allowed `ses:SendEmail`; real `AUTH_*` secrets in a secrets manager.
+- Rate limits per network address live in memory, which is correct for one instance only. Move them to Redis in S08.
+- Expired `otp_challenges` and `auth_sessions` rows pile up. Add a cleanup job with the worker in S08.
+- Sign-in emails are sent within the request. Move them to the queue in S08 if SES latency shows.
+- Behind a load balancer, set `TRUST_PROXY`. Otherwise every caller shares the balancer's address and its rate limits.
+- Access tokens can't be revoked early: suspension and "sign out everywhere" take up to 15 minutes to reach them. Moderation (S09) may want a status check on writes.
+- FND-06 request logging is still not done (S01 had proposed S03). When it's added, never log the `Authorization` header, cookies, request bodies of `/auth/*` or the `/localities/resolve` query string.
+- Not built here: listing your own sessions or devices (not in the stories).
+
+**Notes for S04**
+- Client flow: on the web, keep the access token in memory and call `AuthApi.refresh()` on start to restore the session from the cookie. On Android and iOS, pass `tokenTransport: 'body'` and keep the refresh token in the Keychain or Keystore. Review `android:allowBackup` then (S02 note).
+- Interceptor: add `Authorization: Bearer`. On 401 `access_token_invalid`, refresh once (single flight, one refresh at a time) and retry. On `refresh_token_superseded`, retry the refresh once. On `refresh_token_invalid` or `account_suspended`, the person is signed out. Leave `/auth/*` calls alone.
+- `isNewUser` marks a first sign-in: show terms acceptance (MOD-05) and profile setup there. Email-code accounts have no display name yet.
+- Apple: give Apple the SHA-256 hex of a random nonce and send the raw nonce to the API. Check that the social-login plugin lets the app do this. Send `displayName` from Apple's first-sign-in response.
+- The code screen can show `attemptsLeft` from the `code_wrong` error body (`ApiError.body`) and wait `resendAfterSeconds` before offering a resend.
+- Phone check (AUTH-08): `otp_challenges` already has the `verify_phone` purpose and `whatsapp` channel. Add `user_id` to the challenge, and model the limits per phone on `EmailCodes.checkAddressLimits`. Add `phone_enc`, `phone_hash` (unique) and `phone_verified_at` to `users`.

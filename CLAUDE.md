@@ -31,6 +31,7 @@ Nx monorepo (classic layout). Ionic Angular + Capacitor for one client covering 
 - App: Ionic standalone components imported from their own entry points (`@ionic/angular/ion-button`, never the `@ionic/angular` barrel, which pulls every used component into the initial bundle). Every user-facing string lives in `apps/app/src/app/i18n/messages.ts`. Styles use the `--wi-*` tokens from `libs/ui/tokens`, never raw colours.
 - Drizzle schema in `apps/api/src/db/schema/`; migrations in `apps/api/drizzle/` are generated, then reviewed. Ids are UUID v7. Locations use the `geoPoint` column type.
 - Inject the database with `@Inject(DB)`; each API module owns its tables.
+- Every API route needs a signed-in caller unless marked `@Public()` (global `AuthGuard`). Get the caller with `@CurrentUser()`, restrict with `@Roles(...)`, and throw auth failures with `authError(code)`. Limit abuse with `RateLimiter` (`apps/api/src/common/rate-limit.ts`).
 - Database tests use the shared embedded Postgres from `apps/api/src/test/` (`connectTestDatabase()`); test files run one at a time.
 
 ## Product rules that code must respect

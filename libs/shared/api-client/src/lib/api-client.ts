@@ -6,11 +6,18 @@ import {
   makeEnvironmentProviders,
 } from '@angular/core';
 import type {
+  AppleSignInRequest,
+  AuthSessionDto,
   CategoryDto,
   CityDto,
+  EmailCodeSentDto,
+  EmailCodeStartRequest,
+  EmailCodeVerifyRequest,
+  GoogleSignInRequest,
   HealthDto,
   LatLng,
   LocalityDto,
+  MeDto,
 } from '@whereisit/shared-models';
 import type { Observable } from 'rxjs';
 import { apiCall } from './api-error';
@@ -29,6 +36,13 @@ abstract class ApiResource {
 
   protected get<T>(path: string, params?: HttpParams): Observable<T> {
     return this.http.get<T>(`${this.baseUrl}${path}`, { params }).pipe(apiCall<T>());
+  }
+
+  /** `withCredentials` sends and accepts cookies when the API is on another origin of the same site. */
+  protected post<T>(path: string, body: object = {}, withCredentials = false): Observable<T> {
+    return this.http
+      .post<T>(`${this.baseUrl}${path}`, body, { withCredentials })
+      .pipe(apiCall<T>());
   }
 }
 
@@ -69,6 +83,56 @@ export class CatalogApi extends ApiResource {
   }
 }
 
+/**
+ * Sign-in and sessions. On Android and iOS pass `tokenTransport: 'body'` and
+ * keep the refresh token in secure storage; on the web leave it out, and the
+ * API keeps the refresh token in an httpOnly cookie the app never sees.
+ */
+export class AuthApi extends ApiResource {
+  /** Emails a 6-digit code. Answers the same whether or not the address has an account. */
+  startEmailSignIn(request: EmailCodeStartRequest): Observable<EmailCodeSentDto> {
+    return this.post<EmailCodeSentDto>('/auth/email/start', request);
+  }
+
+  verifyEmailCode(request: EmailCodeVerifyRequest): Observable<AuthSessionDto> {
+    return this.post<AuthSessionDto>('/auth/email/verify', request, true);
+  }
+
+  signInWithGoogle(request: GoogleSignInRequest): Observable<AuthSessionDto> {
+    return this.post<AuthSessionDto>('/auth/google', request, true);
+  }
+
+  signInWithApple(request: AppleSignInRequest): Observable<AuthSessionDto> {
+    return this.post<AuthSessionDto>('/auth/apple', request, true);
+  }
+
+  /**
+   * New tokens. Pass the stored refresh token on Android and iOS; leave it out
+   * on the web, where the cookie goes instead. Run one refresh at a time: a
+   * second refresh with the same token fails with `refresh_token_superseded`.
+   */
+  refresh(refreshToken?: string): Observable<AuthSessionDto> {
+    return this.post<AuthSessionDto>('/auth/refresh', refreshToken ? { refreshToken } : {}, true);
+  }
+
+  /** Signs this device out. */
+  signOut(refreshToken?: string): Observable<void> {
+    return this.post<void>('/auth/sign-out', refreshToken ? { refreshToken } : {}, true);
+  }
+
+  /** Signs out every device, this one included. Needs the access token. */
+  signOutEverywhere(): Observable<void> {
+    return this.post<void>('/auth/sign-out-everywhere', {}, true);
+  }
+}
+
+export class UsersApi extends ApiResource {
+  /** The signed-in person. Needs the access token. */
+  me(): Observable<MeDto> {
+    return this.get<MeDto>('/me');
+  }
+}
+
 export interface ApiClientOptions {
   /** For example `/api` on the web, or an absolute URL in a native build. */
   baseUrl: string;
@@ -81,6 +145,8 @@ export function provideApiClient(options: ApiClientOptions): EnvironmentProvider
     { provide: HealthApi, useFactory: () => new HealthApi() },
     { provide: GeoApi, useFactory: () => new GeoApi() },
     { provide: CatalogApi, useFactory: () => new CatalogApi() },
+    { provide: AuthApi, useFactory: () => new AuthApi() },
+    { provide: UsersApi, useFactory: () => new UsersApi() },
   ]);
 }
 
