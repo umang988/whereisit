@@ -55,9 +55,9 @@ npm run app:sync                    # build and sync both platforms (macOS: iOS 
 npx nx run app:cap-sync-android     # build and sync Android only (Windows)
 ```
 
-- **Android** needs Android Studio (it brings the JDK, the emulator and system images) and an emulator or a device with USB debugging.
+- **Android** needs JDK 21 and the Android SDK, with `JAVA_HOME` and `ANDROID_HOME` set. Android Studio brings both, plus the emulator; for a phone with USB or wireless debugging, the SDK and a JDK are enough. With more than one device attached, pick one: `npm run app:android -- --target <id from adb devices>`.
 - **iOS** needs macOS and Xcode. Run `npm run app:sync` on the Mac first: Capacitor links its Swift packages with symlinks, which Windows can't create, so the iOS project is only complete after a sync on macOS. Then `npx nx run app:cap-open-ios`.
-- **Live reload on a device:** run `npx nx serve app --host 0.0.0.0`, set `CAP_SERVER_URL` to the dev server as the device sees it (Android emulator: `http://10.0.2.2:4200`), then `npm run app:android`. The app then loads from the dev server and reaches the API through its proxy.
+- **Live reload on a device or emulator:** run `npx nx serve app --host 127.0.0.1`, forward the port with `adb reverse tcp:4200 tcp:4200` (works over USB and wireless debugging), set `CAP_SERVER_URL=http://localhost:4200`, then `npm run app:android`. The app loads from the dev server and reaches the API through its proxy, and nothing is exposed to the network. Use `127.0.0.1` rather than the default `localhost`: on Windows the dev server then listens on IPv6 only, adb connects over IPv4, and the app shows `ERR_EMPTY_RESPONSE`. Live reload also makes Capacitor allow plain HTTP in the Android manifest (`res/xml/network_security_config.xml`); a sync without `CAP_SERVER_URL` (`npx nx run app:cap-sync-android`) removes it again, so never commit those changes.
 - **Deep links:** `whereisit://<path>` opens the app at that path, for example `adb shell am start -a android.intent.action.VIEW -d "whereisit://explore"`. https App Links and Universal Links are added once the domain is chosen.
 
 ## Checks

@@ -73,7 +73,7 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - The app and console proxy `/api` to `http://localhost:3000` (ports 4200 and 4300).
 - Use `CityDto`, `LocalityDto` and `CategoryDto` from `@whereisit/shared-models` for the city and locality picker.
 
-### S02 App shell: 2026-12-13, done except the Android emulator check
+### S02 App shell: 2026-12-13, done (Android checked on a real phone instead of an emulator)
 
 **Built**
 - Ionic 9 (standalone) and Capacitor 9 in `apps/app`. Five tabs (Home, Explore, Ask in the centre, Activity, Profile); every screen readable without an account, and no sign-in prompt anywhere yet.
@@ -93,12 +93,17 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - The API's port variable is now `API_PORT` (was `PORT`). Nx loads `.env` into every task, and Angular's dev server always takes `PORT`, so `npm run start:app` was starting on the API's port. Local `.env` files need the same rename.
 - Sentence case for buttons (Material mode capitalised them); Ionic page transitions are switched off when the device asks for reduced motion.
 
+**Android device check (after the commit)**
+- Run on the founder's Samsung Galaxy S22 (Android 16, WebView 158) over wireless debugging, with a debug build and live reload through `adb reverse`, against the real API and the local database. Built with Gradle 9.8.2 and JDK 21 from the command line; no Android Studio or emulator needed. `npm run app:android -- --target <device>` builds, syncs and deploys.
+- Checked: first run opens the picker with Pune's localities; picking Baner opens Home with "Baner, Pune"; all five tabs; Explore loads the categories; change area from Profile (Back button, tick on the current area, the phone's Back key returns); "Use my location" asks for approximate location only, and "Don't allow" shows the location-off message with the list as fallback; the area survives a cold restart; `whereisit://explore` opens Explore in the running app; no errors in the WebView console.
+- Found and fixed in the README: on Windows `nx serve` listens on IPv6 `::1` only and adb connects over IPv4, so live reload needs `--host 127.0.0.1`.
+
 **Not verified, and why**
-- The Android emulator check in "done when" is not done. This machine has the Android SDK (platforms 36 and 37, build tools) but no JDK, no emulator and no system image, and Android Studio isn't installed. `cap sync android` works; Gradle hasn't run.
+- No emulator run: the real phone stood in for it.
 - iOS: the project is generated, but `cap sync ios` fails on Windows (Capacitor links its Swift packages with symlinks). Run `npm run app:sync` on a Mac before opening Xcode; `Package.swift` is rewritten then.
 
 **Leftovers and follow-ups**
-- FND-05: run on an Android emulator and a real device once Android Studio is installed; build iOS on a Mac. Add https App Links (`autoVerify`, `assetlinks.json`) and iOS Universal Links (Associated Domains, `apple-app-site-association`) once the domain exists (PRD §14, question 3); add the host to `appSettings.deepLinks.webHosts`.
+- FND-05: build and run iOS on a Mac. A standalone Android build (no dev server) waits for a deployed API (see the API URL item below). Add https App Links (`autoVerify`, `assetlinks.json`) and iOS Universal Links (Associated Domains, `apple-app-site-association`) once the domain exists (PRD §14, question 3); add the host to `appSettings.deepLinks.webHosts`.
 - The app id `com.whereisit.app` and the `whereisit` scheme are placeholders tied to the brand decision. Changing the app id after the first store upload means a new listing.
 - Native release builds need an absolute API URL in `apps/app/src/app/app-settings.ts`, and the API's `CORS_ORIGINS` then needs `https://localhost` (Android) and `capacitor://localhost` (iOS). Development uses live reload through the dev server, which needs neither.
 - When request logging arrives (FND-06), don't log the query string of `/api/localities/resolve`: it carries the rounded coordinates.

@@ -9,7 +9,7 @@ Status values: Idea, Ready, In progress, In review, Done, Dropped (with reason).
 | FND-02 | Design tokens mapped to Ionic, base components, light/dark | Must | 5 | Done (S02; colour and type values are placeholders until the visual identity is set) | R1 | S1 |
 | FND-03 | NestJS API skeleton, Postgres+PostGIS, migrations, generated OpenAPI client | Must | 5 | Done (S01 API; S02 typed client built on the shared DTOs instead of generated from OpenAPI, see S02 log) | R1 | S1 |
 | FND-04 | Seed launch city, localities (polygons), categories and synonyms | Must | 3 | In progress (dev seed done; real polygons when the launch city is chosen) | R1 | S1 |
-| FND-05 | Capacitor Android and iOS builds on real devices, deep links | Must | 3 | In progress (S02: projects and `whereisit://` deep links done; device builds need a JDK and emulator, and a Mac for iOS; https links need the domain) | R1 | S1 |
+| FND-05 | Capacitor Android and iOS builds on real devices, deep links | Must | 3 | In progress (S02: projects and `whereisit://` deep links done; Android checked on a Galaxy S22, Android 16; iOS needs a Mac; https links need the domain) | R1 | S1 |
 | FND-06 | Sentry, structured logs, analytics event pipeline | Must | 3 | Idea | R1 | S1 |
 | AUTH-01 | Browse without an account; city and locality picker | Must | 3 | Done (S02) | R1 | S1 |
 | AUTH-02 | Sign in with Google or Apple (no Firebase) | Must | 3 | Idea | R1 | S2 |
