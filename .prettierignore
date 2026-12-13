@@ -1,0 +1,11 @@
+/dist
+/coverage
+/.nx/cache
+/.nx/workspace-data
+/apps/api/drizzle
+package-lock.json
+
+.angular
+/docs
+/.claude
+*.md
