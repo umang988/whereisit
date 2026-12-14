@@ -284,3 +284,114 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - In the app, reuse `PhotoUploader`, `photoErrorMessage` and `Avatar`.
 - Places need real pins, unlike requests: a place's position is public, a person's never is. Use the `geoPoint` column type.
 - Links to a request are `/requests/:id`, open without an account and outside the tabs; the suggestions section on that page is where S07 adds suggestions.
+
+### S06 Places and map: 2026-12-14, done
+
+**Built**
+- Table `places` (migration `0005_places`): creator, `client_ref`, city, locality, `location` (`geoPoint`, with a gist index on `location::geography` for distances), name, category, `address_text`, `phone_enc`, `hours` (opens, closes, closed days), `photo_id`, status (active, closed, merged, removed), `merged_into_id`, `confirmations_count`, `last_confirmed_at`, `checked_at`, `flags`. Media purposes gain `place_photo`.
+- API (`places/`):
+  - `POST /api/places` needs a verified phone: the new `@VerifiedPhone()` decorator answers 403 `phone_required`. Sending the same `clientRef` again answers 200 with the first place.
+  - Name 2-80 characters. Address up to 200. Phone is an Indian mobile or landline with its area code, stored as `+91…` and encrypted with `FieldCipher`. Hours have opens, closes and closed days. The category must be active.
+  - The pin must be in a launched locality or within 1 km of one (400 `outside_area`). The photo is attached through `MediaService`.
+  - Profanity in the name or address is refused. Phone numbers and links are recorded in `flags`.
+  - 10 places an hour and 30 a day per account, counted in the database.
+  - `GET /api/places?localityId=` (active places, newest first, keyset paging), `GET /api/places/:id` (removed answers 404; merged names `mergedIntoId`) and `GET /api/places/similar?name=&lat=&lng=` are public. `similar` is limited to 60 a minute per IP. The creator is never returned.
+- Duplicates (PLACE-03): candidates are active or closed places within 100 m (`ST_DWithin` on geography). Names are compared in TypeScript (`places/place-names.ts`):
+  - Trigram similarity like pg_trgm, after folding common spellings: Lakshmi and Laxmi, Shree and Sri, double letters, a plural s.
+  - Generic words (Tailors, Medical, Kirana, Hotel, Shop…) are ignored when both names have a distinctive word, so "Shree Ganesh Kirana" matches "Ganesh General Stores" but not "Shree Balaji Kirana".
+  - One name containing the other's distinctive words also counts.
+  - At most 3 candidates, best first, with distances rounded to 5 m.
+  - `POST` answers 409 `possible_duplicate` with the candidates unless `notDuplicateOf` names them.
+- Geo: `GET /api/geo/search?q=&citySlug=` through a `Geocoder` port. `LocalityGeocoder` stands in until the provider is chosen (ADR-008) and answers with locality names. `GeoService.findAreaForPin`.
+- Map in the app (`map/`):
+  - `PinMap` on MapLibre GL 6 (new dependency `maplibre-gl`). The library is a lazy chunk (1.13 MB, 257 kB gzipped) loaded only by the two screens that show a map. Its worker and CSS are copied as assets.
+  - Pick mode has a fixed centre pin. Moving the map or tapping a spot sets it. It has zoom buttons and no rotation or tilt.
+  - Show mode is still, described for screen readers, and created only when scrolled into view.
+  - Offline or without WebGL it says "The map couldn't load."
+  - The development style is OpenFreeMap's (`app-settings.ts`, no key).
+- Add a place (`/places/new`, from Explore):
+  - Name. The category is suggested from the name.
+  - "Where is it?": the map, "Use my location" (precise if allowed; worse than 100 m shows a note to adjust) and "Search for an area".
+  - Optional address or directions, phone, hours with closed days, and photo.
+  - 600 ms after the name and pin settle, "Is it one of these?" lists similar places nearby: "Yes, it's this one" opens it, "No, it's a different place" carries on. A 409 from the API shows the same panel.
+  - Add asks for sign-in ("Sign in to add a place") and the phone check only when needed.
+  - A pick mode for other screens closes with the place.
+- Android asks for `ACCESS_FINE_LOCATION` too (people can still choose approximate). The iOS purpose string covers pinning a place. `DeviceLocation.locatePrecise()`.
+- Place page (`/places/:id`, outside the tabs, no account needed):
+  - Header: "Reported closed" banner when closed, name, category and area, confirmation count.
+  - Call (`tel:`). Directions open the Android maps chooser (`geo:`), Apple Maps or Google Maps.
+  - Photo, then "What locals say" (empty until S07), details (address, phone, hours), map, and "Added by the community · last checked …".
+  - A merged place opens the place it joined.
+- Explore lists the places in the area, newest first, with "Show more places", an empty state inviting "Add a place", retry, and a reload when coming back.
+- `PhotoDraft` and `PhotoField`: Ask's photo behaviour (held until sign-in, upload, retry, remove) for any media purpose.
+- Tests: API 238 (was 196), shared-models 125 (was 97), api-client 30 (was 26), app 251 (was 207).
+
+**Decisions** (inside ADR-0004 and the proposed ADR-008, no new ADR)
+- Adding a place needs a verified phone, like suggesting: places feed ranking and confirmations, and one account per phone keeps that honest.
+- Names are matched in TypeScript, not with pg_trgm. There are only a few candidates within 100 m, and Hinglish spellings and generic shop words need rules trigrams alone can't express.
+- The similar-places check is public so it works before sign-in; the API checks again at create.
+- Search finds an area, not the place. It moves the map, and the person still moves or taps it onto the place. Only when the map can't load does the area's middle become the pin, with a note to add the address.
+- Tapping the map places the pin, so a pin can be set without dragging (WCAG 2.5.7). Double-tap zoom is off in pick mode; the buttons and pinch zoom.
+- A pin up to 1 km outside every locality polygon still belongs to the nearest one, because development polygons are rough. Farther away it is refused.
+- Place phones are encrypted, not hashed. Catching a duplicate by phone number needs a hash column later.
+- Closed places are still offered as duplicates, so a reopened shop isn't added twice.
+- Explore lists active places only, newest first; ranking and category pages are FEED-04.
+
+**Verified:** `npm run verify` green. Initial bundle 576 kB raw, 160 kB gzipped (was 565 and 156): the new messages, four icons and `PlacesApi`. The map is lazy, as above.
+- API end to end against the local database:
+  - Adding a place: 401 without an account, 403 `phone_required` before the phone check, then 201 with phone and hours returned.
+  - "Laxmi Tailors" 55 m away answered 409 with the first place. `similar` found it without an account.
+  - Geo search for "Baner Road" answered Baner.
+- In headless Chrome at phone size:
+  - Explore listed the place.
+  - The place page showed its details, "10:00 am to 8:30 pm, Closed on Sunday", and the map with tiles.
+  - On Add a place, typing "Laxmi Tailors …" and "Use my location" (an emulated point, not a real one) offered the existing place 80 m away.
+  - A second run: name "Ganesh Tailors" (Tailoring suggested), search "Baner Road", drag the map, phone, Add. Then sign-in by email code, the welcome step, the phone check, and the new place page with "Place added". No console errors.
+  - A single tap on the map placed the pin.
+- Found and fixed by the new specs: reading a failed resource's value throws, so a failed load broke the place page and Add a place's categories. Both now show the error state with retry.
+- On the Galaxy S22 (Android 16, live reload):
+  - Worked:
+    - MapLibre in the WebView: tiles, drag, pinch and tap to place.
+    - The category was suggested from "Anand Tailors".
+    - The location prompt answered "Don't allow" showed the "Location is off" message.
+    - Search for "Aundh", the phone keypad for Phone, and the native time pickers.
+    - Add asked for the phone check, then added the place and opened it.
+    - Call opened the dialer with the number (no call was placed). Directions opened Android's app chooser.
+    - Explore listed the new place.
+    - "Anand Tailor" at the same spot was offered as a duplicate, and "Yes, it's this one" opened it.
+  - Found and fixed:
+    - The "Location is off" message appeared below the screen. It now scrolls into view, and moving or tapping the map clears it.
+    - "Use my location" read as finding the person, not the place: the help now says it works when you're at the place.
+    - Opening search didn't focus the field. It now does, and the keyboard closes when results arrive so it doesn't cover them.
+    - After choosing an area the map was off screen. It now scrolls back into view.
+    - With the keyboard open, the footer's note took a third of the screen. It now hides while typing.
+    - "0 m away" now reads "right by the pin" under 10 m.
+    - The place page map was at street zoom 17. It is now 16, about 750 m across.
+    - The phone check's intro now says adding places needs it.
+  - Live reload adds `android:networkSecurityConfig` and `res/xml/network_security_config.xml`. Both were reverted.
+
+**Leftovers and follow-ups**
+- On iOS: check MapLibre's module worker in WKWebView (needs iOS 15 or later).
+- Place page map: the compact attribution starts open and covers the bottom of the map. It closes only when the map is moved, and that map is still. Settle it with ADR-008, since attribution must stay visible.
+- "Shree Sai Medical" suggests no category: Pharmacy's synonyms have "medical store" but not "medical" or "medicals", a common chemist name in India. Add them, and check that "… Medical Clinic" still suggests doctors.
+- Back from Add a place (and from Ask) drops what was typed without asking.
+- ADR-008: choose the tile and geocoding provider. Then write a `Geocoder` adapter (search by street and landmark, not only locality), use production tiles (OpenFreeMap is for development), and add a dark map style to match the dark theme.
+- When a Content-Security-Policy is added: MapLibre needs `worker-src 'self'`, and the tile host in `connect-src` and `img-src`.
+- Duplicates:
+  - By phone number (needs a hash of the phone).
+  - Devanagari and Latin spellings of the same name (transliteration).
+  - Merging places already added twice needs the admin console (S09 or later).
+- Place page still lacks report (MOD-01, S09), share (ASK-05, S11), suggest an edit (PLACE-04) and claim (R2). Requests it solved arrive with outcomes (S08).
+- Add a place keeps no draft on the device and doesn't wait for the connection like Ask does.
+- Move Ask onto `PhotoDraft` and `PhotoField`.
+- Ask has the same failed-resource bug for categories (`categories.value()` in `ask-page.ts` and its template): give it the same fix.
+- Explore's "Add a place" sits in the header, out of thumb reach (it is also in the empty state). Revisit with FEED-04.
+- Messages are all in the initial bundle (+7 kB this session). Split them by screen before the initial bundle nears its 600 kB warning.
+- A place photo was not added in the browser check: unit and API tests cover it.
+- `profile-form.ts` still has its older lint warning.
+
+**Notes for S07**
+- Suggesting a place can open `AddPlacePage` as a modal with `mode: 'pick'` and `start` (a point). It closes with role `picked`: a `PlaceDto` when a new place was added, a `PlaceSummaryDto` when the person chose an existing one.
+- Put `@VerifiedPhone()` on suggest and vote routes. In the app, use `AuthGate.requireVerifiedPhone('suggest')`.
+- Picking an existing place by name in the area needs a new endpoint. `/places/similar` only looks within 100 m of a pin.
+- The place page's "What locals say" section is where quotes from suggestions go. `confirmationsCount` and `lastConfirmedAt` are ready for S08.

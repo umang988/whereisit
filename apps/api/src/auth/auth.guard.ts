@@ -8,17 +8,26 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { UserRole } from '@whereisit/shared-models';
 import type { Request } from 'express';
+import { UsersService } from '../users/users.service';
 import { AccessTokens, type AuthUser } from './access-tokens';
 import { authError } from './auth-errors';
 
 const IS_PUBLIC = 'auth:isPublic';
 const REQUIRED_ROLES = 'auth:roles';
+const NEEDS_PHONE = 'auth:verifiedPhone';
 
 /** Opens a controller or route to everyone. Everything else needs a valid access token. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 /** Allows only callers with at least one of these roles. */
 export const Roles = (...roles: UserRole[]) => SetMetadata(REQUIRED_ROLES, roles);
+
+/**
+ * Allows only callers whose account has a verified phone (AUTH-08), answering
+ * 403 `phone_required` otherwise: suggesting, voting, confirming, adding places.
+ * Checked against the database, so it holds the moment the phone is verified.
+ */
+export const VerifiedPhone = () => SetMetadata(NEEDS_PHONE, true);
 
 type AuthenticatedRequest = Request & { user?: AuthUser };
 
@@ -38,6 +47,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly tokens: AccessTokens,
+    private readonly users: UsersService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -56,6 +66,11 @@ export class AuthGuard implements CanActivate {
     );
     if (required?.length && !required.some((role) => user.roles.includes(role))) {
       throw authError('forbidden');
+    }
+
+    if (this.reflector.getAllAndOverride<boolean>(NEEDS_PHONE, targets)) {
+      const account = await this.users.findById(user.id);
+      if (!account?.phoneVerifiedAt) throw authError('phone_required');
     }
     return true;
   }

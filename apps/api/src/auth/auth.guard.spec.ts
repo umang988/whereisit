@@ -8,8 +8,10 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { UserRole } from '@whereisit/shared-models';
 import { validateEnv } from '../config/env';
+import type { UsersService } from '../users/users.service';
 import { AccessTokens } from './access-tokens';
-import { AuthGuard, Public, Roles } from './auth.guard';
+import { authErrorCode } from './auth-errors';
+import { AuthGuard, Public, Roles, VerifiedPhone } from './auth.guard';
 
 @Controller()
 class ExampleController {
@@ -20,6 +22,9 @@ class ExampleController {
     return 'ok';
   }
   @Roles('moderator', 'admin') @Get() moderate() {
+    return 'ok';
+  }
+  @VerifiedPhone() @Get() addPlace() {
     return 'ok';
   }
 }
@@ -34,7 +39,12 @@ class OpenController {
 
 const env = validateEnv({ DATABASE_URL: 'postgres://u:p@localhost/db' });
 const tokens = new AccessTokens(env);
-const guard = new AuthGuard(new Reflector(), tokens);
+/** Accounts with a verified phone, by id. */
+const verified = new Set<string>();
+const users = {
+  findById: async (id: string) => ({ id, phoneVerifiedAt: verified.has(id) ? new Date() : null }),
+} as unknown as UsersService;
+const guard = new AuthGuard(new Reflector(), tokens, users);
 
 function context(controller: object, handler: string, authorization?: string) {
   const request: { headers: Record<string, string>; user?: unknown } = {
@@ -48,8 +58,8 @@ function context(controller: object, handler: string, authorization?: string) {
   return { ctx, request };
 }
 
-async function bearer(roles: UserRole[] = ['user']) {
-  const { token } = await tokens.issue({ id: 'user-1', roles });
+async function bearer(roles: UserRole[] = ['user'], id = 'user-1') {
+  const { token } = await tokens.issue({ id, roles });
   return `Bearer ${token}`;
 }
 
@@ -87,5 +97,21 @@ describe('AuthGuard', () => {
       await bearer(['user', 'moderator']),
     );
     await expect(guard.canActivate(moderator.ctx)).resolves.toBe(true);
+  });
+
+  it('asks for a verified phone where a route needs one, checked in the database', async () => {
+    const unverified = context(new ExampleController(), 'addPlace', await bearer(['user'], 'user-2'));
+    const refused = await guard.canActivate(unverified.ctx).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(ForbiddenException);
+    expect(authErrorCode(refused)).toBe('phone_required');
+
+    verified.add('user-2');
+    const again = context(new ExampleController(), 'addPlace', await bearer(['user'], 'user-2'));
+    await expect(guard.canActivate(again.ctx)).resolves.toBe(true);
+  });
+
+  it("doesn't look up the phone where no route asks for it", async () => {
+    const { ctx } = context(new ExampleController(), 'private', await bearer(['user'], 'user-3'));
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
   });
 });

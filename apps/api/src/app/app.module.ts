@@ -8,6 +8,7 @@ import { DatabaseModule } from '../db/database.module';
 import { GeoModule } from '../geo/geo.module';
 import { HealthModule } from '../health/health.module';
 import { MediaModule } from '../media/media.module';
+import { PlacesModule } from '../places/places.module';
 import { RequestsModule } from '../requests/requests.module';
 import { UsersModule } from '../users/users.module';
 
@@ -27,6 +28,7 @@ export class AppModule {
         CatalogModule,
         MediaModule,
         RequestsModule,
+        PlacesModule,
       ],
     };
   }

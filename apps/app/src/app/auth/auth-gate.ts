@@ -28,7 +28,8 @@ export class AuthGate {
 
   /**
    * True once signed in with a verified phone (AUTH-08), asking for whichever
-   * is missing. Suggesting, voting and confirming need it; posting a request doesn't.
+   * is missing. Adding a place, suggesting, voting and confirming need it;
+   * posting a request doesn't.
    */
   async requireVerifiedPhone(reason: SignInReason = 'general'): Promise<boolean> {
     if (!(await this.requireSignIn(reason))) return false;

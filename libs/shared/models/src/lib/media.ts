@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** What an uploaded image is for. Each purpose has its own size and crop. */
-export const MEDIA_PURPOSES = ['request_photo', 'avatar'] as const;
+export const MEDIA_PURPOSES = ['request_photo', 'avatar', 'place_photo'] as const;
 export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
 
 /** Image types the API accepts. The app converts other photos to JPEG before uploading. */

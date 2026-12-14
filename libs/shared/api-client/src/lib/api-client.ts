@@ -11,14 +11,17 @@ import type {
   CategoryDto,
   CityDto,
   CodeSentDto,
+  CreatePlaceRequest,
   CreateRequestRequest,
   CreateUploadRequest,
   EmailCodeSentDto,
   EmailCodeStartRequest,
   EmailCodeVerifyRequest,
+  GeoSearchResultDto,
   GoogleSignInRequest,
   HealthDto,
   LatLng,
+  ListPlacesQuery,
   ListRequestsQuery,
   LocalityDto,
   MediaDto,
@@ -26,9 +29,13 @@ import type {
   MeDto,
   PhoneCheckStartRequest,
   PhoneCheckVerifyRequest,
+  PlaceDto,
+  PlacePageDto,
   RequestDto,
   RequestPageDto,
   SetProfilePhotoRequest,
+  SimilarPlaceDto,
+  SimilarPlacesQuery,
   UpdateProfileRequest,
 } from '@whereisit/shared-models';
 import { map, type Observable } from 'rxjs';
@@ -93,6 +100,12 @@ export class GeoApi extends ApiResource {
       .set('lat', roundCoordinate(point.lat))
       .set('lng', roundCoordinate(point.lng));
     return this.get<LocalityDto>('/localities/resolve', params);
+  }
+
+  /** Spots in a city matching the words (an area, a road, a landmark), best first. */
+  search(query: string, citySlug: string): Observable<GeoSearchResultDto[]> {
+    const params = new HttpParams().set('q', query).set('citySlug', citySlug);
+    return this.get<GeoSearchResultDto[]>('/geo/search', params);
   }
 }
 
@@ -234,6 +247,41 @@ export class RequestsApi extends ApiResource {
   }
 }
 
+/** Places (PLACE-01..03). Reading needs no account; adding needs a verified phone. */
+export class PlacesApi extends ApiResource {
+  /**
+   * Adds a place. Send the same `clientRef` again to retry safely. Fails with
+   * code `possible_duplicate` (409, `candidates` in the body) when similar
+   * places are near the pin, `phone_required` (403), `outside_area`,
+   * `content_not_allowed`, or `rate-limited`.
+   */
+  create(request: CreatePlaceRequest): Observable<PlaceDto> {
+    return this.post<PlaceDto>('/places', request);
+  }
+
+  /** Places within 100 m of the pin with a name like this one: probably the same place. */
+  similar(query: SimilarPlacesQuery): Observable<SimilarPlaceDto[]> {
+    const params = new HttpParams()
+      .set('name', query.name)
+      .set('lat', query.lat)
+      .set('lng', query.lng);
+    return this.get<SimilarPlaceDto[]>('/places/similar', params);
+  }
+
+  /** Active places in a locality, newest first. */
+  list(query: ListPlacesQuery): Observable<PlacePageDto> {
+    let params = new HttpParams().set('localityId', query.localityId);
+    if (query.cursor) params = params.set('cursor', query.cursor);
+    if (query.limit) params = params.set('limit', query.limit);
+    return this.get<PlacePageDto>('/places', params);
+  }
+
+  /** One place. Fails with `not-found` once removed; a merged one names `mergedIntoId`. */
+  byId(id: string): Observable<PlaceDto> {
+    return this.get<PlaceDto>(`/places/${encodeURIComponent(id)}`);
+  }
+}
+
 export interface ApiClientOptions {
   /** For example `/api` on the web, or an absolute URL in a native build. */
   baseUrl: string;
@@ -250,6 +298,7 @@ export function provideApiClient(options: ApiClientOptions): EnvironmentProvider
     { provide: UsersApi, useFactory: () => new UsersApi() },
     { provide: MediaApi, useFactory: () => new MediaApi() },
     { provide: RequestsApi, useFactory: () => new RequestsApi() },
+    { provide: PlacesApi, useFactory: () => new PlacesApi() },
   ]);
 }
 

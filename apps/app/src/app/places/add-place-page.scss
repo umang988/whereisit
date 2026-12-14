@@ -1,0 +1,164 @@
+.block {
+  padding: 0 var(--wi-space-4);
+  margin-top: var(--wi-space-4);
+
+  &.last {
+    margin-bottom: var(--wi-space-6);
+  }
+
+  h2 {
+    margin: 0 0 var(--wi-space-2);
+    font-size: var(--wi-font-size-md);
+    font-weight: var(--wi-font-weight-bold);
+  }
+}
+
+.field-error {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-danger);
+  font-size: var(--wi-font-size-sm);
+
+  // Stays in the page while empty, so screen readers announce the message when it appears.
+  &:empty {
+    margin: 0;
+  }
+}
+
+.note {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+}
+
+.inset {
+  margin-inline: var(--wi-space-4);
+}
+
+.choices {
+  margin: var(--wi-space-4) 0 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wi-space-2);
+  margin-top: var(--wi-space-2);
+}
+
+ion-button {
+  margin: 0;
+  min-height: var(--wi-touch-target);
+}
+
+.search {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--wi-space-2);
+  margin-top: var(--wi-space-3);
+
+  ion-input {
+    flex: 1;
+  }
+}
+
+.results {
+  margin-top: var(--wi-space-2);
+}
+
+.similar {
+  margin: var(--wi-space-4);
+  padding: var(--wi-space-4);
+  border: 1px solid var(--wi-color-border-strong);
+  border-radius: var(--wi-radius-md);
+  background: var(--wi-color-surface-community);
+
+  h2 {
+    margin: 0;
+    font-size: var(--wi-font-size-md);
+    font-weight: var(--wi-font-weight-bold);
+  }
+
+  ul {
+    margin: var(--wi-space-3) 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    margin-top: var(--wi-space-3);
+  }
+
+  p {
+    margin: var(--wi-space-1) 0 var(--wi-space-2);
+  }
+
+  span {
+    display: block;
+    color: var(--wi-color-text-muted);
+    font-size: var(--wi-font-size-sm);
+  }
+}
+
+.hours {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: var(--wi-space-2);
+    font-weight: var(--wi-font-weight-bold);
+  }
+}
+
+.times {
+  display: flex;
+  gap: var(--wi-space-3);
+
+  ion-input {
+    flex: 1;
+  }
+}
+
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wi-space-2);
+  margin: var(--wi-space-2) 0;
+}
+
+.day {
+  min-width: var(--wi-touch-target);
+  min-height: var(--wi-touch-target);
+  padding: 0 var(--wi-space-2);
+  border: 1px solid var(--wi-color-border-strong);
+  border-radius: var(--wi-radius-pill);
+  background: var(--wi-color-surface);
+  color: var(--wi-color-text);
+  font: inherit;
+
+  // Pressed means closed that day; not colour alone: the fill and the weight change.
+  &[aria-pressed='true'] {
+    border-color: var(--wi-color-primary);
+    background: var(--wi-color-primary);
+    color: var(--wi-color-on-primary);
+    font-weight: var(--wi-font-weight-bold);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--wi-color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.send {
+  padding: var(--wi-space-2) var(--wi-space-4) var(--wi-space-3);
+  border-top: 1px solid var(--wi-color-border);
+  background: var(--wi-color-surface);
+}
+
+.public-note {
+  margin: 0 0 var(--wi-space-2);
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+  text-align: center;
+}

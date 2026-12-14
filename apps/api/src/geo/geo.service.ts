@@ -84,6 +84,46 @@ export class GeoService {
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 
+  /**
+   * The area a place's pin is in: the locality whose boundary contains it, else
+   * the nearest one whose boundary is within `maxGapMeters` (boundaries can
+   * leave gaps between neighbours). Null outside every area we cover.
+   */
+  async findAreaForPin(point: LatLng, maxGapMeters = 1000): Promise<AreaDto | null> {
+    const location = sql`ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}), 4326)`;
+    const [row] = await this.areaQuery()
+      .where(
+        and(
+          eq(localities.isActive, true),
+          eq(cities.isLaunched, true),
+          sql`ST_DWithin(${localities.boundary}::geography, ${location}::geography, ${maxGapMeters})`,
+        ),
+      )
+      // Containing boundaries first (distance 0), then the nearest boundary, then the nearest centre.
+      .orderBy(
+        sql`ST_Distance(${localities.boundary}::geography, ${location}::geography)`,
+        sql`${localities.centroid} <-> ${location}`,
+      )
+      .limit(1);
+    return row ? toArea(row) : null;
+  }
+
+  /** A launched city by slug. */
+  async findLaunchedCity(citySlug: string): Promise<CityDto | null> {
+    const [city] = await this.db
+      .select({
+        id: cities.id,
+        slug: cities.slug,
+        name: cities.name,
+        state: cities.state,
+        centroid: cities.centroid,
+      })
+      .from(cities)
+      .where(and(eq(cities.slug, citySlug), eq(cities.isLaunched, true)))
+      .limit(1);
+    return city ?? null;
+  }
+
   private areaQuery() {
     return this.db
       .select({

@@ -9,6 +9,7 @@ import {
   GeoApi,
   HealthApi,
   MediaApi,
+  PlacesApi,
   provideApiClient,
   RequestsApi,
   UsersApi,
@@ -49,6 +50,7 @@ function setUp(baseUrl = '/api') {
     users: TestBed.inject(UsersApi),
     media: TestBed.inject(MediaApi),
     requests: TestBed.inject(RequestsApi),
+    places: TestBed.inject(PlacesApi),
     http: controller,
   };
 }
@@ -100,6 +102,18 @@ describe('GeoApi', () => {
       status: 404,
       message: "We don't cover this area yet.",
     });
+  });
+});
+
+describe('GeoApi search', () => {
+  it('sends the words and the city', async () => {
+    const { geo, http } = setUp();
+    const found = firstValueFrom(geo.search('Shop 4, Baner & Co', 'pune'));
+    const call = http.expectOne((r) => r.url === '/api/geo/search');
+    expect(call.request.params.get('q')).toBe('Shop 4, Baner & Co');
+    expect(call.request.params.get('citySlug')).toBe('pune');
+    call.flush([{ label: 'Baner', detail: 'Pune', point: baner.centroid }]);
+    expect(await found).toEqual([{ label: 'Baner', detail: 'Pune', point: baner.centroid }]);
   });
 });
 
@@ -301,6 +315,66 @@ describe('RequestsApi', () => {
     const one = firstValueFrom(requests.byId('r 1'));
     http.expectOne({ method: 'GET', url: '/api/requests/r%201' }).flush({ id: 'r 1' });
     expect(await one).toEqual({ id: 'r 1' });
+  });
+});
+
+describe('PlacesApi', () => {
+  it('adds a place, and reports a possible duplicate with its candidates', async () => {
+    const { places, http } = setUp();
+    const form = {
+      clientRef: '01936f6c-0000-7000-8000-0000000000d1',
+      name: 'Lakshmi Tailors',
+      categoryId: '01936f6c-0000-7000-8000-0000000000e1',
+      location: { lat: 18.5591, lng: 73.7868 },
+    };
+    const added = firstValueFrom(places.create(form));
+    const call = http.expectOne({ method: 'POST', url: '/api/places' });
+    expect(call.request.body).toEqual(form);
+    call.flush({ id: 'p1' });
+    expect(await added).toEqual({ id: 'p1' });
+
+    const refused = firstValueFrom(places.create(form)).catch((error: unknown) => error);
+    http.expectOne({ method: 'POST', url: '/api/places' }).flush(
+      {
+        statusCode: 409,
+        code: 'possible_duplicate',
+        message: 'A place with a similar name is already here.',
+        candidates: [{ id: 'p0', name: 'Laxmi Tailors', distanceMeters: 60 }],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    const error = (await refused) as ApiError;
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe('possible_duplicate');
+    expect((error.body as { candidates: unknown[] }).candidates).toHaveLength(1);
+  });
+
+  it('asks for similar places near the pin, keeping its precision', async () => {
+    const { places, http } = setUp();
+    const found = firstValueFrom(
+      places.similar({ name: 'Laxmi Tailors', lat: 18.559123, lng: 73.786845 }),
+    );
+    const call = http.expectOne((r) => r.url === '/api/places/similar');
+    expect(call.request.params.get('name')).toBe('Laxmi Tailors');
+    expect(call.request.params.get('lat')).toBe('18.559123');
+    expect(call.request.params.get('lng')).toBe('73.786845');
+    call.flush([]);
+    expect(await found).toEqual([]);
+  });
+
+  it('lists a locality page by page, and reads one place', async () => {
+    const { places, http } = setUp();
+    const page = firstValueFrom(places.list({ localityId: baner.id, cursor: 'c9', limit: 10 }));
+    const call = http.expectOne((r) => r.url === '/api/places');
+    expect(call.request.params.get('localityId')).toBe(baner.id);
+    expect(call.request.params.get('cursor')).toBe('c9');
+    expect(call.request.params.get('limit')).toBe('10');
+    call.flush({ items: [], nextCursor: null });
+    expect(await page).toEqual({ items: [], nextCursor: null });
+
+    const one = firstValueFrom(places.byId('p 1'));
+    http.expectOne({ method: 'GET', url: '/api/places/p%201' }).flush({ id: 'p 1' });
+    expect(await one).toEqual({ id: 'p 1' });
   });
 });
 

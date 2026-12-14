@@ -49,7 +49,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Coarse only: used once, when the person taps "Use my location", to find their locality. -->
+    <!--
+      Only when the person taps "Use my location". Finding their locality asks for coarse location
+      only. Pinning a place they are at (PLACE-01) asks for fine, and Android lets them choose
+      approximate instead.
+    -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
 </manifest>

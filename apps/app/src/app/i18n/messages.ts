@@ -47,6 +47,44 @@ function timeAgo(iso: string, now = Date.now()): string {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(Date.parse(iso));
 }
 
+/** `20:30` as "8:30 pm". */
+function clockTime(hhmm: string): string {
+  const [hours, minutes] = hhmm.split(':').map(Number);
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'UTC',
+  })
+    .format(Date.UTC(1970, 0, 1, hours, minutes))
+    .toLowerCase();
+}
+
+/** "Sunday", "Sunday and Monday", "Saturday, Sunday and Monday". */
+function andList(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+const DAY_NAMES = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+} as const;
+
+/** `+912025678901` as "+91 20 2567 8901", `+919876543210` as "+91 98765 43210". */
+function phoneNumber(e164: string): string {
+  const digits = e164.replace(/^\+91/, '');
+  if (!/^\d{10}$/.test(digits)) return e164;
+  return /^[6-9]/.test(digits)
+    ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`
+    : `+91 ${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`;
+}
+
 /** How long someone has lived in their city, as others see it next to their name. */
 function tenure(person: {
   homeCity: string | null;
@@ -112,6 +150,7 @@ const en = {
       suggest: 'Sign in to suggest a place',
       vote: 'Sign in to vote',
       confirm: 'Sign in to confirm',
+      addPlace: 'Sign in to add a place',
       general: 'Sign in',
     },
     intro: 'You can browse without an account. Sign in to ask people nearby and to help others.',
@@ -214,7 +253,7 @@ const en = {
   phone: {
     title: 'Verify your phone once',
     intro:
-      'Suggestions, votes and confirmations only count from verified people. This stops businesses faking support.',
+      'Only verified people can add places, suggest, vote and confirm. This stops businesses faking support.',
     private: 'Your number is never shown to anyone.',
     label: 'Mobile number',
     prefix: '+91',
@@ -299,6 +338,130 @@ const en = {
     categories: 'Categories',
     alsoCalled: (words: string) => `Also: ${words}`,
     noCategories: 'No categories yet.',
+    places: (area: string) => `Places in ${area}`,
+    addPlace: 'Add a place',
+    noPlaces: 'No places added here yet',
+    noPlacesMessage: 'Know a good shop or service nearby? Add it so others can find it.',
+    placeMeta: (category: string, confirmations: number) =>
+      confirmations > 0 ? `${category} · confirmed by ${confirmations}` : category,
+    showMore: 'Show more places',
+  },
+  addPlace: {
+    title: 'Add a place',
+    name: 'Name',
+    namePlaceholder: 'For example, Lakshmi Tailors',
+    category: 'Category',
+    categoryPlaceholder: 'Choose a category',
+    categorySuggested: 'Suggested from the name. Tap to change.',
+    where: 'Where is it?',
+    mapLabel: 'Map. Move it, or tap on it, to put the pin on the place.',
+    mapHelp: 'Move the map or tap on it to put the pin on the place.',
+    pinPlaced: 'The pin is placed. Move the map or tap to adjust it.',
+    useMyLocation: 'Use my location',
+    locating: 'Finding you…',
+    locationHelp: '"Use my location" works when you\'re at the place.',
+    approximate:
+      'Your phone shared only an approximate location. Move the map or tap to put the pin on the place.',
+    locate: {
+      denied: 'Location is off for WhereIsIt. Move the map or search for the area instead.',
+      off: "Your phone's location is turned off. Move the map or search for the area instead.",
+      unavailable: "We couldn't get your location. Move the map or search for the area instead.",
+    },
+    search: 'Search for an area',
+    searchLabel: 'Area or landmark',
+    searchPlaceholder: 'For example, Baner',
+    searchButton: 'Search',
+    searching: 'Searching…',
+    searchResults: 'Choose one to move the map there.',
+    afterSearch: 'Now move the map or tap on it to put the pin exactly on the place.',
+    areaOnly: (area: string) =>
+      `The pin is in the middle of ${area}. Add the address so people can find the place.`,
+    searchNone: (query: string) => `Nothing found for "${query}". Try the name of the area.`,
+    address: 'Address or directions (optional)',
+    addressPlaceholder: 'For example, Shop 4, opposite the bus stop',
+    phone: 'Phone (optional)',
+    phoneHelp: 'Only add a number the business shares publicly.',
+    addPhoto: 'Add photo',
+    photoAlt: 'Photo of the place',
+    addHours: 'Add opening hours',
+    hours: 'Opening hours',
+    removeHours: 'Remove opening hours',
+    opens: 'Opens',
+    closes: 'Closes',
+    closedOn: 'Closed on',
+    days: {
+      mon: 'Mon',
+      tue: 'Tue',
+      wed: 'Wed',
+      thu: 'Thu',
+      fri: 'Fri',
+      sat: 'Sat',
+      sun: 'Sun',
+    },
+    dayNames: DAY_NAMES,
+    similarTitle: 'Is it one of these?',
+    similarIntro: 'A place with a similar name is close to the pin.',
+    similarMeta: (category: string, metres: number) =>
+      metres < 10 ? `${category} · right by the pin` : `${category} · ${metres} m away`,
+    useThis: "Yes, it's this one",
+    different: "No, it's a different place",
+    publicNote: "Everyone can see the places you add. Your name isn't shown with them.",
+    add: 'Add place',
+    adding: 'Adding…',
+    added: 'Place added. Thanks for helping people find it.',
+    errors: {
+      name: "Enter the place's name.",
+      category: 'Choose a category.',
+      pin: 'Put the pin on the place: move the map, use your location, or search for the area.',
+      phone: 'Enter a 10-digit number, with the area code for a landline.',
+      hours: 'Enter an opening and a closing time, and make them different.',
+      hoursClosedDays: 'A place has to open on at least one day.',
+      offensive: 'Remove the offensive words.',
+      outsideArea: "We don't cover this spot yet. Put the pin in one of our areas.",
+      duplicate: 'Check the similar places above first.',
+      tooMany: (seconds: number) =>
+        `You've added a lot of places. You can add more in ${waitFor(seconds)}.`,
+    },
+  },
+  place: {
+    title: 'Place',
+    meta: (category: string, locality: string, city: string) =>
+      `${category} · ${locality}, ${city}`,
+    confirmations: (count: number) =>
+      count === 0
+        ? 'Not confirmed yet'
+        : count === 1
+          ? 'Confirmed by 1 person'
+          : `Confirmed by ${count} people`,
+    call: 'Call',
+    callLabel: (name: string) => `Call ${name}`,
+    directions: 'Directions',
+    directionsLabel: (name: string) => `Directions to ${name}`,
+    closed: 'Reported closed',
+    closedMessage: 'People say this place has closed. Check before you go.',
+    whatLocalsSay: 'What locals say',
+    noQuotes: 'No suggestions mention this place yet',
+    noQuotesMessage: 'When locals suggest it on a request, what they say shows here.',
+    details: 'Details',
+    address: 'Address',
+    phone: 'Phone',
+    phoneNumber,
+    hours: 'Hours',
+    hoursOpen: (opens: string, closes: string) => `${clockTime(opens)} to ${clockTime(closes)}`,
+    hoursClosed: (days: readonly (keyof typeof DAY_NAMES)[]) =>
+      days.length === 0 ? 'Open every day' : `Closed on ${andList(days.map((d) => DAY_NAMES[d]))}`,
+    checked: (iso: string) => `Added by the community · last checked ${timeAgo(iso)}`,
+    mapLabel: (name: string) => `Map showing where ${name} is`,
+    photoAlt: (name: string) => `Photo of ${name}`,
+    notFound: {
+      title: 'Place not found',
+      message: 'It may have been removed. Places that break the guidelines are taken down.',
+    },
+    backToExplore: 'Go to Explore',
+  },
+  map: {
+    loading: 'Loading the map…',
+    failed: "The map couldn't load.",
   },
 
   /** Post a request (ASK-01), docs/design/UX.md §3. */
@@ -417,6 +580,11 @@ const en = {
   /** The profile photo (AUTH-03), on Edit profile. */
   /** Problems with a photo being added, wherever it is added. */
   photo: {
+    preparing: 'Getting your photo ready…',
+    uploading: 'Uploading photo…',
+    waiting: 'The photo uploads when you send this.',
+    retry: 'Try the photo again',
+    remove: 'Remove photo',
     errors: {
       type: "This photo type can't be used. Choose a JPEG, PNG or WebP photo.",
       tooLarge: 'This photo is too large. Choose a smaller one.',

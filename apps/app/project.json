@@ -28,6 +28,11 @@
           {
             "glob": "**/*",
             "input": "apps/app/public"
+          },
+          {
+            "glob": "maplibre-gl{-worker.mjs,.css}",
+            "input": "node_modules/maplibre-gl/dist",
+            "output": "maplibre"
           }
         ],
         "styles": ["apps/app/src/styles.scss"],

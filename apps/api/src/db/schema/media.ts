@@ -5,7 +5,7 @@ import { users } from './users';
 // Owned by the media module.
 
 /** Same values as `MEDIA_PURPOSES` in shared-models. */
-export const mediaPurpose = pgEnum('media_purpose', ['request_photo', 'avatar']);
+export const mediaPurpose = pgEnum('media_purpose', ['request_photo', 'avatar', 'place_photo']);
 
 /**
  * `pending`: waiting for the upload. `ready`: re-encoded without metadata and

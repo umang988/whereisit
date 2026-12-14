@@ -1,0 +1,127 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/explore" [text]="m.common.back" />
+    </ion-buttons>
+    <ion-title role="heading" aria-level="1">{{ m.place.title }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @switch (view()) {
+    @case ('loading') {
+      <wi-list-skeleton [rows]="4" />
+    }
+    @case ('not-found') {
+      <wi-empty-state
+        icon="storefront-outline"
+        [heading]="m.place.notFound.title"
+        [message]="m.place.notFound.message"
+      >
+        <ion-button routerLink="/explore">{{ m.place.backToExplore }}</ion-button>
+      </wi-empty-state>
+    }
+    @case ('error') {
+      <wi-error-state [error]="place.error()" (retry)="place.reload()" />
+    }
+    @case ('ready') {
+      @if (place.value(); as place) {
+        <article class="place">
+          @if (place.status === 'closed') {
+            <p class="closed">
+              <ion-icon name="alert-circle-outline" aria-hidden="true" />
+              <span><strong>{{ m.place.closed }}.</strong> {{ m.place.closedMessage }}</span>
+            </p>
+          }
+          <h2 class="name">{{ place.name }}</h2>
+          <p class="meta">
+            {{ m.place.meta(place.category.name, place.area.locality.name, place.area.city.name) }}
+          </p>
+          <p class="confirmations">
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true" />
+            {{ m.place.confirmations(place.confirmationsCount) }}
+          </p>
+
+          <div class="actions">
+            @if (place.phone; as phone) {
+              <ion-button [href]="'tel:' + phone" [attr.aria-label]="m.place.callLabel(place.name)">
+                <ion-icon slot="start" name="call-outline" aria-hidden="true" />
+                {{ m.place.call }}
+              </ion-button>
+            }
+            <ion-button
+              fill="outline"
+              [href]="directions()"
+              [target]="linkTarget ?? undefined"
+              rel="noopener"
+              [attr.aria-label]="m.place.directionsLabel(place.name)"
+            >
+              <ion-icon slot="start" name="navigate-outline" aria-hidden="true" />
+              {{ m.place.directions }}
+            </ion-button>
+          </div>
+
+          @if (place.photo; as photo) {
+            <img
+              class="photo"
+              [src]="photo.url"
+              [width]="photo.width"
+              [height]="photo.height"
+              [alt]="m.place.photoAlt(place.name)"
+            />
+          }
+        </article>
+
+        <section class="section" aria-labelledby="locals-heading">
+          <h2 id="locals-heading">{{ m.place.whatLocalsSay }}</h2>
+          <wi-empty-state
+            icon="chatbubbles-outline"
+            [heading]="m.place.noQuotes"
+            [message]="m.place.noQuotesMessage"
+          />
+        </section>
+
+        <section class="section" aria-labelledby="details-heading">
+          <h2 id="details-heading">{{ m.place.details }}</h2>
+          <dl class="details">
+            @if (place.addressText) {
+              <div>
+                <dt>{{ m.place.address }}</dt>
+                <dd>{{ place.addressText }}</dd>
+              </div>
+            }
+            @if (place.phone; as phone) {
+              <div>
+                <dt>{{ m.place.phone }}</dt>
+                <dd>
+                  <a [href]="'tel:' + phone">{{ m.place.phoneNumber(phone) }}</a>
+                </dd>
+              </div>
+            }
+            @if (place.hours; as hours) {
+              <div>
+                <dt>{{ m.place.hours }}</dt>
+                <dd>
+                  {{ m.place.hoursOpen(hours.opens, hours.closes) }}<br />
+                  {{ m.place.hoursClosed(hours.closedDays) }}
+                </dd>
+              </div>
+            }
+          </dl>
+          @defer (on viewport) {
+            <wi-pin-map
+              class="map"
+              mode="show"
+              [center]="place.location"
+              [zoom]="16"
+              [label]="m.place.mapLabel(place.name)"
+            />
+          } @placeholder {
+            <div class="map map-placeholder"></div>
+          }
+          <p class="checked">{{ m.place.checked(place.checkedAt) }}</p>
+        </section>
+      }
+    }
+  }
+</ion-content>

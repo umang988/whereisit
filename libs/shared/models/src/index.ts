@@ -5,5 +5,6 @@ export * from './lib/errors';
 export * from './lib/geo';
 export * from './lib/health';
 export * from './lib/media';
+export * from './lib/places';
 export * from './lib/requests';
 export * from './lib/users';

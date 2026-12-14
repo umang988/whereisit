@@ -41,6 +41,22 @@ describe('DeviceLocation in the browser', () => {
     expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ enableHighAccuracy: false });
   });
 
+  it('asks for a fresh, precise position to pin a place, with its accuracy', async () => {
+    const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((success) =>
+      success({ coords: { latitude: 18.5591, longitude: 73.7868, accuracy: 12 } } as GeolocationPosition),
+    );
+    stubGeolocation(getCurrentPosition);
+    expect(await new DeviceLocation().locatePrecise()).toEqual({
+      kind: 'found',
+      point: { lat: 18.5591, lng: 73.7868 },
+      accuracyMeters: 12,
+    });
+    expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({
+      enableHighAccuracy: true,
+      maximumAge: 0,
+    });
+  });
+
   it('reports a refusal as denied', async () => {
     stubGeolocation((_success, failure) => failure?.({ code: 1 } as GeolocationPositionError));
     expect(await new DeviceLocation().locate()).toEqual({ kind: 'denied' });
@@ -50,5 +66,6 @@ describe('DeviceLocation in the browser', () => {
     // jsdom has no geolocation, like some embedded browsers.
     expect('geolocation' in navigator).toBe(false);
     expect(await new DeviceLocation().locate()).toEqual({ kind: 'unavailable' });
+    expect(await new DeviceLocation().locatePrecise()).toEqual({ kind: 'unavailable' });
   });
 });

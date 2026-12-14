@@ -44,3 +44,21 @@ export const slugSchema = z
   .min(1)
   .max(80)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Must be lowercase words joined by hyphens');
+
+/** Finds a spot on the map from words: an area, a road or a landmark in one city. */
+export const geoSearchQuerySchema = z.object({
+  q: z.string().trim().min(2, 'Type at least 2 characters').max(120),
+  citySlug: slugSchema,
+});
+export interface GeoSearchQuery {
+  q: string;
+  citySlug: string;
+}
+
+/** A spot the search found. The map moves there; the person puts the pin on the exact place. */
+export interface GeoSearchResultDto {
+  label: string;
+  /** More about where it is, such as the city. */
+  detail: string | null;
+  point: LatLng;
+}

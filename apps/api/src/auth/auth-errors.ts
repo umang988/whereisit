@@ -23,6 +23,7 @@ const STATUS: Record<AuthErrorCode, number> = {
   phone_taken: 409,
   phone_already_verified: 409,
   whatsapp_not_sent: 503,
+  phone_required: 403,
 };
 
 const MESSAGE: Record<AuthErrorCode, string> = {
@@ -40,6 +41,7 @@ const MESSAGE: Record<AuthErrorCode, string> = {
   phone_taken: 'This number is already verified on another account. Contact support for help.',
   phone_already_verified: 'Your account already has a verified phone.',
   whatsapp_not_sent: "We couldn't send the WhatsApp message. Try again in a minute.",
+  phone_required: 'Verify your phone first.',
 };
 
 /** An HTTP error whose body carries an `AuthErrorCode` the app can act on. */

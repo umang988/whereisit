@@ -36,6 +36,15 @@ export const appSettings = {
    */
   supportEmail: 'support@whereisit.invalid',
 
+  /**
+   * The map (ADR-008). OpenFreeMap serves OpenStreetMap tiles with no key or
+   * account: enough to build and test with. The provider chosen in the maps
+   * spike replaces this style. Address search goes through the API.
+   */
+  map: {
+    styleUrl: 'https://tiles.openfreemap.org/styles/liberty',
+  },
+
   deepLinks: {
     /** Custom URL scheme, for example `whereisit://requests/123`. */
     scheme: 'whereisit',

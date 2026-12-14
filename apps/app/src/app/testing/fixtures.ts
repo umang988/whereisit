@@ -6,7 +6,9 @@ import type {
   LocalityDto,
   MeDto,
   MediaDto,
+  PlaceDto,
   RequestDto,
+  SimilarPlaceDto,
 } from '@whereisit/shared-models';
 import type { SelectedArea } from '../area/area-store';
 import type { KeyValueStorage } from '../area/key-value-storage';
@@ -137,6 +139,44 @@ export function blazerRequest(overrides: Partial<RequestDto> = {}): RequestDto {
     },
     createdAt: new Date(Date.now() - 3_600_000).toISOString(),
     ...overrides,
+  };
+}
+
+/** A tailor in Baner, added by the community a week ago. */
+export function lakshmiTailors(overrides: Partial<PlaceDto> = {}): PlaceDto {
+  return {
+    id: '0193a000-0000-7000-8000-0000000000b1',
+    name: 'Lakshmi Tailors',
+    category: { id: tailoring.id, slug: tailoring.slug, name: tailoring.name },
+    area: { city: pune, locality: baner },
+    location: { lat: 18.5594, lng: 73.7871 },
+    addressText: 'Shop 4, opposite the bus stop',
+    phone: '+912025678901',
+    hours: { opens: '10:00', closes: '20:30', closedDays: ['sun'] },
+    photo: null,
+    status: 'active',
+    mergedIntoId: null,
+    confirmationsCount: 0,
+    lastConfirmedAt: null,
+    checkedAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+    ...overrides,
+  };
+}
+
+/** Lakshmi Tailors as a possible duplicate, 60 m from the pin. */
+export function similarLakshmi(): SimilarPlaceDto {
+  const place = lakshmiTailors();
+  return {
+    id: place.id,
+    name: place.name,
+    category: place.category,
+    localityName: 'Baner',
+    location: place.location,
+    photo: null,
+    status: 'active',
+    confirmationsCount: 0,
+    distanceMeters: 60,
   };
 }
 

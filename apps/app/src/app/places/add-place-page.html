@@ -1,0 +1,270 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      @if (mode() === 'pick') {
+        <ion-button (click)="close()">{{ m.common.cancel }}</ion-button>
+      } @else {
+        <ion-back-button defaultHref="/explore" [text]="m.common.back" />
+      }
+    </ion-buttons>
+    <ion-title role="heading" aria-level="1">{{ m.addPlace.title }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (similar().length) {
+    <section class="similar" aria-labelledby="similar-heading">
+      <h2 id="similar-heading">{{ m.addPlace.similarTitle }}</h2>
+      <p>{{ m.addPlace.similarIntro }}</p>
+      <ul>
+        @for (place of similar(); track place.id) {
+          <li>
+            <p>
+              <strong>{{ place.name }}</strong>
+              <span>{{ m.addPlace.similarMeta(place.category.name, place.distanceMeters) }}</span>
+            </p>
+            <ion-button class="use-this" size="small" (click)="useExisting(place)">
+              {{ m.addPlace.useThis }}
+            </ion-button>
+          </li>
+        }
+      </ul>
+      <ion-button class="different" fill="outline" size="small" (click)="notTheSame()">
+        {{ m.addPlace.different }}
+      </ion-button>
+    </section>
+  }
+
+  <div class="block">
+    <ion-input
+      class="name"
+      [label]="m.addPlace.name"
+      labelPlacement="stacked"
+      fill="outline"
+      autocapitalize="words"
+      [placeholder]="m.addPlace.namePlaceholder"
+      [maxlength]="nameMax"
+      [value]="name()"
+      [attr.aria-invalid]="errors().name ? 'true' : null"
+      (ionInput)="name.set($event.detail.value ?? ''); clearError('name')"
+    />
+    <p class="field-error" role="alert">{{ errors().name }}</p>
+  </div>
+
+  @if (categories.error()) {
+    <wi-error-state [error]="categories.error()" (retry)="categories.reload()" />
+  }
+  <ion-list class="choices" inset>
+    @if (categories.hasValue()) {
+      <ion-item>
+        <ion-icon slot="start" name="grid-outline" aria-hidden="true" />
+        <ion-select
+          [label]="m.addPlace.category"
+          interface="modal"
+          [interfaceOptions]="{ header: m.addPlace.category }"
+          [placeholder]="m.addPlace.categoryPlaceholder"
+          [value]="categoryValue()"
+          (ionChange)="chooseCategory($event)"
+        >
+          @for (category of categories.value(); track category.id) {
+            <ion-select-option [value]="category.id">{{ category.name }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+    }
+  </ion-list>
+  @if (chosenCategory() === undefined && suggestion()) {
+    <p class="note inset">{{ m.addPlace.categorySuggested }}</p>
+  }
+  <p class="field-error inset" role="alert">{{ errors().categoryId }}</p>
+
+  <section class="block" aria-labelledby="where-heading">
+    <h2 id="where-heading">{{ m.addPlace.where }}</h2>
+    <wi-pin-map
+      #pinMap
+      mode="pick"
+      [center]="mapCenter()"
+      [zoom]="15"
+      [label]="m.addPlace.mapLabel"
+      (moved)="pinMoved($event)"
+    />
+    <p class="note" role="status">{{ pinNote() }}</p>
+    <div class="actions">
+      <ion-button class="locate" fill="outline" [disabled]="locating()" (click)="useMyLocation()">
+        @if (locating()) {
+          <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+          {{ m.addPlace.locating }}
+        } @else {
+          <ion-icon slot="start" name="locate-outline" aria-hidden="true" />
+          {{ m.addPlace.useMyLocation }}
+        }
+      </ion-button>
+      <ion-button
+        class="open-search"
+        fill="outline"
+        [attr.aria-expanded]="searchOpen()"
+        (click)="toggleSearch()"
+      >
+        <ion-icon slot="start" name="search-outline" aria-hidden="true" />
+        {{ m.addPlace.search }}
+      </ion-button>
+    </div>
+    <p class="note">{{ m.addPlace.locationHelp }}</p>
+    <p #locateError class="field-error" role="alert">{{ locateMessage() }}</p>
+
+    @if (searchOpen()) {
+      <form class="search" (submit)="search($event)">
+        <ion-input
+          #searchInput
+          class="search-input"
+          type="search"
+          enterkeyhint="search"
+          [label]="m.addPlace.searchLabel"
+          labelPlacement="stacked"
+          fill="outline"
+          [placeholder]="m.addPlace.searchPlaceholder"
+          [value]="searchText()"
+          (ionInput)="searchText.set($event.detail.value ?? '')"
+        />
+        <ion-button type="submit" [disabled]="searching()">
+          @if (searching()) {
+            <ion-spinner name="crescent" [attr.aria-label]="m.addPlace.searching" />
+          } @else {
+            {{ m.addPlace.searchButton }}
+          }
+        </ion-button>
+      </form>
+      @if (searchResults(); as results) {
+        @if (results.length) {
+          <p class="note" role="status">{{ m.addPlace.searchResults }}</p>
+          <ion-list class="results">
+            @for (result of results; track $index) {
+              <ion-item button [detail]="false" (click)="chooseResult(result)">
+                <ion-icon slot="start" name="location-outline" aria-hidden="true" />
+                <ion-label>
+                  <h3>{{ result.label }}</h3>
+                  @if (result.detail) {
+                    <p>{{ result.detail }}</p>
+                  }
+                </ion-label>
+              </ion-item>
+            }
+          </ion-list>
+        } @else {
+          <p class="note" role="status">{{ m.addPlace.searchNone(searchedFor()) }}</p>
+        }
+      }
+      <p class="field-error" role="alert">{{ searchError() }}</p>
+    }
+    <p class="field-error" role="alert">{{ errors().pin }}</p>
+  </section>
+
+  <div class="block">
+    <ion-textarea
+      class="address"
+      [label]="m.addPlace.address"
+      labelPlacement="stacked"
+      fill="outline"
+      autocapitalize="sentences"
+      [placeholder]="m.addPlace.addressPlaceholder"
+      [autoGrow]="true"
+      [rows]="1"
+      [maxlength]="addressMax"
+      [value]="addressText()"
+      [attr.aria-invalid]="errors().addressText ? 'true' : null"
+      (ionInput)="addressText.set($event.detail.value ?? ''); clearError('addressText')"
+    />
+    <p class="field-error" role="alert">{{ errors().addressText }}</p>
+  </div>
+
+  <div class="block">
+    <ion-input
+      class="phone"
+      type="tel"
+      inputmode="tel"
+      autocomplete="off"
+      [label]="m.addPlace.phone"
+      labelPlacement="stacked"
+      fill="outline"
+      [helperText]="m.addPlace.phoneHelp"
+      [value]="phone()"
+      [attr.aria-invalid]="errors().phone ? 'true' : null"
+      (ionInput)="phone.set($event.detail.value ?? ''); clearError('phone')"
+    />
+    <p class="field-error" role="alert">{{ errors().phone }}</p>
+  </div>
+
+  <div class="block">
+    <wi-photo-field [draft]="photo" [alt]="m.addPlace.photoAlt" [addLabel]="m.addPlace.addPhoto" />
+  </div>
+
+  <div class="block last">
+    @if (hours(); as hours) {
+      <fieldset class="hours">
+        <legend>{{ m.addPlace.hours }}</legend>
+        <div class="times">
+          <ion-input
+            class="opens"
+            type="time"
+            [label]="m.addPlace.opens"
+            labelPlacement="stacked"
+            fill="outline"
+            [value]="hours.opens"
+            (ionInput)="setHours({ opens: $event.detail.value ?? '' })"
+          />
+          <ion-input
+            class="closes"
+            type="time"
+            [label]="m.addPlace.closes"
+            labelPlacement="stacked"
+            fill="outline"
+            [value]="hours.closes"
+            (ionInput)="setHours({ closes: $event.detail.value ?? '' })"
+          />
+        </div>
+        <p class="note" id="closed-on">{{ m.addPlace.closedOn }}</p>
+        <div class="days" role="group" aria-labelledby="closed-on">
+          @for (day of weekdays; track day) {
+            <button
+              type="button"
+              class="day"
+              [attr.aria-pressed]="hours.closedDays.includes(day)"
+              [attr.aria-label]="m.addPlace.dayNames[day]"
+              (click)="toggleDay(day)"
+            >
+              {{ m.addPlace.days[day] }}
+            </button>
+          }
+        </div>
+        <ion-button fill="clear" size="small" color="danger" (click)="removeHours()">
+          <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
+          {{ m.addPlace.removeHours }}
+        </ion-button>
+      </fieldset>
+    } @else {
+      <ion-button class="add-hours" fill="outline" (click)="addHours()">
+        <ion-icon slot="start" name="time-outline" aria-hidden="true" />
+        {{ m.addPlace.addHours }}
+      </ion-button>
+    }
+    <p class="field-error" role="alert">{{ errors().hours }}</p>
+  </div>
+</ion-content>
+
+<ion-footer>
+  <div class="send">
+    <p class="field-error" role="alert">{{ errors().form }}</p>
+    <!-- While typing, the form needs the room; the note is back when the keyboard closes. -->
+    @if (!keyboardOpen()) {
+      <p class="public-note">{{ m.addPlace.publicNote }}</p>
+    }
+    <ion-button expand="block" [disabled]="busy()" (click)="add()">
+      @if (busy()) {
+        <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+        {{ m.addPlace.adding }}
+      } @else {
+        {{ m.addPlace.add }}
+      }
+    </ion-button>
+  </div>
+</ion-footer>

@@ -114,6 +114,7 @@ export interface AuthSessionDto {
  * - `phone_taken` (409): the number is verified on another account; offer support.
  * - `phone_already_verified` (409): this account already has a verified phone.
  * - `whatsapp_not_sent` (503): the code couldn't be sent; retry later.
+ * - `phone_required` (403): this action needs a verified phone (AUTH-08); verify, then retry.
  */
 export type AuthErrorCode =
   | 'code_wrong'
@@ -129,7 +130,8 @@ export type AuthErrorCode =
   | 'email_not_sent'
   | 'phone_taken'
   | 'phone_already_verified'
-  | 'whatsapp_not_sent';
+  | 'whatsapp_not_sent'
+  | 'phone_required';
 
 export interface AuthErrorDto extends ApiErrorDto {
   code: AuthErrorCode;

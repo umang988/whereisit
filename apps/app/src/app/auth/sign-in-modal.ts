@@ -22,7 +22,7 @@ import { Session } from './session';
 import { SignInCancelled, SocialSignIn } from './social-sign-in';
 
 /** What the person was doing when asked to sign in: it names the screen's title. */
-export type SignInReason = 'post' | 'suggest' | 'vote' | 'confirm' | 'general';
+export type SignInReason = 'post' | 'suggest' | 'vote' | 'confirm' | 'addPlace' | 'general';
 
 type Busy = 'google' | 'apple' | 'email' | 'code' | null;
 
