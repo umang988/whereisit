@@ -51,21 +51,23 @@ const GENERIC_WORDS = new Set(
   ].map(fold),
 );
 
-/** Lower case, accents off, possessives and punctuation gone, folded word by word. */
+/** Lower case, accents off, possessives and punctuation gone, before folding. */
+function plainWords(name: string): string[] {
+  return name
+    .normalize('NFKD')
+    // Latin accents only: Devanagari vowel signs are combining marks too, and must stay.
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/['’]s\b/g, '')
+    .replace(/['’.]/g, '')
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter((word) => word && !STOP_WORDS.has(word));
+}
+
+/** Words folded for comparing spellings. */
 function words(name: string): string[] {
-  return (
-    name
-      .normalize('NFKD')
-      // Latin accents only: Devanagari vowel signs are combining marks too, and must stay.
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/&/g, ' and ')
-      .replace(/['’]s\b/g, '')
-      .replace(/['’.]/g, '')
-      .split(/[^\p{L}\p{M}\p{N}]+/u)
-      .filter((word) => word && !STOP_WORDS.has(word))
-      .map(fold)
-  );
+  return plainWords(name).map(fold);
 }
 
 /** Words that name this place in particular. */
@@ -121,4 +123,27 @@ export function nameSimilarity(a: string, b: string): number {
 
 export function isSimilarName(a: string, b: string): boolean {
   return nameSimilarity(a, b) >= SIMILAR_NAME_THRESHOLD;
+}
+
+/** Names scoring this or more against what was typed are shown in place search. */
+export const SEARCH_MATCH_THRESHOLD = 0.3;
+
+/**
+ * How well a place's name matches what someone is typing, 0 to 1, for place
+ * search: the average over the typed words of how well each matches its best
+ * word in the name. A typed word starting a word of the name ("laks" in
+ * "Lakshmi Tailors", or "laxmi" as Lakshmi is spelt) matches fully; otherwise
+ * trigrams catch typos ("Tailers", "Kothary").
+ */
+export function searchScore(query: string, name: string): number {
+  const typed = plainWords(query);
+  const plain = plainWords(name);
+  if (typed.length === 0 || plain.length === 0) return 0;
+  const folded = plain.map(fold);
+  const scores = typed.map((word) => {
+    const f = fold(word);
+    if (plain.some((w) => w.startsWith(word)) || folded.some((w) => w.startsWith(f))) return 1;
+    return Math.max(...folded.map((w) => trigramSimilarity([f], [w])));
+  });
+  return scores.reduce((sum, score) => sum + score, 0) / scores.length;
 }

@@ -3,6 +3,7 @@ import type { CategoryRefDto } from './catalog';
 import type { ApiErrorDto } from './errors';
 import type { AreaDto, LatLng } from './geo';
 import type { MediaDto } from './media';
+import { oneLine } from './text';
 
 /**
  * `closed`: reported closed for good. `merged`: a duplicate, folded into
@@ -23,11 +24,6 @@ export const DUPLICATE_RADIUS_METERS = 100;
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
-
-/** One line: trimmed, runs of spaces collapsed. */
-function oneLine(value: string): string {
-  return value.trim().replace(/\s+/g, ' ');
-}
 
 export const placeNameSchema = z
   .string()
@@ -135,6 +131,41 @@ export interface SimilarPlacesQuery {
   lng: number;
 }
 
+/** How far from the point place search looks. A suggestion is about somewhere nearby. */
+export const PLACE_SEARCH_RADIUS_METERS = 10_000;
+
+/**
+ * Places near a point, to pick one for a suggestion: by name with `q`
+ * ("laxmi" finds Lakshmi Tailors), or the nearest in a category with only
+ * `categoryId`. At least one of the two.
+ */
+export const searchPlacesQuerySchema = z
+  .object({
+    lat: z.coerce.number().min(-90).max(90),
+    lng: z.coerce.number().min(-180).max(180),
+    q: z
+      .string()
+      .max(PLACE_NAME_MAX * 2)
+      .transform(oneLine)
+      .pipe(z.string().max(PLACE_NAME_MAX))
+      .optional()
+      .transform((value) => value || undefined),
+    categoryId: z.uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(20).default(8),
+  })
+  .refine((query) => query.q !== undefined || query.categoryId !== undefined, {
+    path: ['q'],
+    message: 'Type a name, or choose a category',
+  });
+export interface SearchPlacesQuery {
+  lat: number;
+  lng: number;
+  q?: string;
+  categoryId?: string;
+  /** 1 to 20; 8 when left out. */
+  limit?: number;
+}
+
 /** Places in one locality, newest first. Pass `nextCursor` back as `cursor` for more. */
 export const listPlacesQuerySchema = z.object({
   localityId: z.uuid(),
@@ -164,6 +195,12 @@ export interface PlaceSummaryDto {
 /** A place near the pin with a similar name: probably the same one. */
 export interface SimilarPlaceDto extends PlaceSummaryDto {
   /** From the pin, rounded to 5 m. */
+  distanceMeters: number;
+}
+
+/** A place that place search found near a point. */
+export interface NearbyPlaceDto extends PlaceSummaryDto {
+  /** From the point searched around, rounded to 50 m. */
   distanceMeters: number;
 }
 

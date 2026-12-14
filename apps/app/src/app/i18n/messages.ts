@@ -107,6 +107,49 @@ function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** "350 m", "1.2 km", "12 km". */
+function distance(meters: number): string {
+  if (meters < 1000) return `${Math.max(50, Math.round(meters / 50) * 50)} m`;
+  const km = meters / 1000;
+  return km < 10 ? `${km.toFixed(1).replace(/\.0$/, '')} km` : `${Math.round(km)} km`;
+}
+
+type Band = 'same_area' | 'under_2km' | 'under_5km' | 'under_10km' | 'farther';
+
+/** Roughly where the suggester lives, from the API's band (REP-02). Never more precise. */
+function livesNear(band: Band, area: string): string {
+  switch (band) {
+    case 'same_area':
+      return `lives in ${area}`;
+    case 'under_2km':
+      return 'lives under 2 km away';
+    case 'under_5km':
+      return 'lives 2 to 5 km away';
+    case 'under_10km':
+      return 'lives 5 to 10 km away';
+    case 'farther':
+      return 'lives more than 10 km away';
+  }
+}
+
+type Knowledge = 'regular' | 'once' | 'heard';
+
+/** How they know, in the third person, for the trust line. Advice without a place reads differently. */
+const KNOWS_PLACE: Record<Knowledge, string> = {
+  regular: 'goes there regularly',
+  once: 'has been once',
+  heard: 'heard about it from a friend',
+};
+const KNOWS_ADVICE: Record<Knowledge, string> = {
+  regular: 'knows from experience',
+  once: 'tried it once',
+  heard: 'heard it from a friend',
+};
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? `1 ${one}` : `${count} ${many}`;
+}
+
 /**
  * Every user-facing string in the app (PRD §11: strings live outside the code
  * from day one). Hindi and a regional language arrive in R3: each is another
@@ -323,14 +366,35 @@ const en = {
     },
   },
 
+  /** "Can you help?" (FEED-01): open requests nearby, unanswered first. */
   home: {
     title: 'Can you help?',
-    listHeading: (area: string) => `Requests in ${area}`,
+    listHeading: (area: string) => `Requests near ${area}`,
     emptyTitle: 'No open requests near you yet',
-    emptyMessage: 'Ask something, or change your area.',
+    emptyMessage: 'Ask something, or look farther away.',
+    emptyFilteredTitle: 'No requests in your categories nearby',
+    emptyFilteredMessage: 'Show every category, or look farther away.',
     ask: 'Ask something',
     changeArea: 'Change area',
+    wider: 'Show requests farther away',
+    showAll: 'Show all categories',
     loadingMore: 'Loading more requests',
+    /** Where a request is, when it isn't the area being browsed. */
+    away: (locality: string, meters: number) => `${locality} · ${distance(meters)}`,
+    suggestions: (count: number) =>
+      count === 0 ? 'No suggestions yet' : plural(count, 'suggestion', 'suggestions'),
+    yours: 'Your request',
+    categoriesAll: 'All categories',
+    categoriesSome: (first: string, more: number) => (more > 0 ? `${first} and ${more} more` : first),
+    categoriesLabel: (summary: string) => `Showing ${summary}. Change categories`,
+  },
+
+  /** Choosing the categories someone knows, for the feed. Kept on the device. */
+  categoryFilter: {
+    title: 'Categories you know',
+    intro: 'See requests about these. Requests without a category always show.',
+    all: 'All categories',
+    done: 'Done',
   },
 
   explore: {
@@ -442,6 +506,9 @@ const en = {
     whatLocalsSay: 'What locals say',
     noQuotes: 'No suggestions mention this place yet',
     noQuotesMessage: 'When locals suggest it on a request, what they say shows here.',
+    quoteBy: (name: string | null, knowledge: Knowledge) =>
+      `${name ?? 'A WhereIsIt member'}, ${KNOWS_PLACE[knowledge]}`,
+    quotesFailed: "We couldn't load what locals say.",
     details: 'Details',
     address: 'Address',
     phone: 'Phone',
@@ -515,12 +582,119 @@ const en = {
     suggestions: (count: number) => `Suggestions from locals (${count})`,
     noSuggestions: 'No suggestions yet',
     noSuggestionsMessage: (area: string) => `People near ${area} can suggest places here.`,
+    beFirst: 'Know a good place? Be the first to suggest one.',
+    suggest: 'Suggest a place',
+    suggestionsFailed: "We couldn't load the suggestions.",
     yours: 'This is your request.',
     notFound: {
       title: 'Request not found',
       message: 'It may have been removed. Requests that break the guidelines are taken down.',
     },
     backHome: 'Go to Home',
+  },
+
+  /** A suggestion on a request (ANS-01..04) with its trust line (REP-02), docs/design/UX.md §5. */
+  suggestion: {
+    /** AffiliationLabel: shown before what they wrote. */
+    affiliation: {
+      owner_or_staff: 'Owner or staff',
+      family_or_friend: 'Family or friend runs it',
+    },
+    placeMeta: (locality: string, meters: number) => `${locality} · ${distance(meters)}`,
+    /** "Arjun Kale lives 2 to 5 km away, 9 years in Pune, goes there regularly". */
+    trustLine: (
+      name: string | null,
+      band: Band | null,
+      area: string,
+      person: { homeCity: string | null; inCitySince: string | null; bornHere: boolean },
+      knowledge: Knowledge,
+      aboutPlace: boolean,
+    ) => {
+      const who = name ?? 'A WhereIsIt member';
+      return [
+        band ? `${who} ${livesNear(band, area)}` : who,
+        tenure(person),
+        (aboutPlace ? KNOWS_PLACE : KNOWS_ADVICE)[knowledge],
+      ]
+        .filter(Boolean)
+        .join(', ');
+    },
+    /** Their suggestions that worked out for the asker. */
+    confirmedSuggestions: (count: number) => plural(count, 'confirmed suggestion', 'confirmed suggestions'),
+    helpful: 'Helpful',
+    helpfulCount: (count: number) => `${plural(count, 'person', 'people')} found this helpful`,
+    yours: 'Your suggestion',
+    voteFailed: "We couldn't save that. Try again.",
+  },
+
+  /** Suggest a place, or give advice, on a request (ANS-01..03), docs/design/UX.md §3. */
+  suggest: {
+    title: 'Suggest a place',
+    forRequest: (title: string) => `For: ${title}`,
+    place: 'Which place?',
+    placeOptional: 'Not about one place? Skip this and just write your advice.',
+    search: 'Search places nearby',
+    searchPlaceholder: 'Name of the shop or service',
+    nearby: (category: string) => `${category} nearby`,
+    placeMeta: (category: string, locality: string, meters?: number) =>
+      [category, locality, meters === undefined ? '' : distance(meters)].filter(Boolean).join(' · '),
+    found: (count: number) => (count === 0 ? 'No places found' : plural(count, 'place', 'places') + ' found'),
+    noResults: (typed: string) => `No place called "${typed}" nearby yet. Add it below.`,
+    searchFailed: "We couldn't search right now. Try again, or add the place.",
+    addPlace: "Add a place that isn't listed",
+    change: 'Change place',
+    alreadyHere: 'Already suggested here',
+    alreadySuggested:
+      'Someone already suggested this place on this request. Mark their suggestion helpful instead.',
+    seeIt: 'See the suggestions',
+    why: 'Why do you recommend it?',
+    whyPlaceholder: "What's good about it? Prices, who to ask for, when to go…",
+    advice: 'Your advice',
+    advicePlaceholder: 'Where to look, who to ask, what to watch out for…',
+    how: 'How do you know?',
+    howPlace: { regular: 'I go there regularly', once: "I've been once", heard: 'A friend told me' },
+    howAdvice: {
+      regular: 'From my own experience',
+      once: 'I tried it once',
+      heard: 'A friend told me',
+    },
+    connected: 'Are you connected to this place?',
+    connectedOptions: {
+      none: 'No',
+      owner_or_staff: 'I own or work there',
+      family_or_friend: 'Family or a friend runs it',
+    },
+    connectedHelp: "Saying so is fine. It's shown with your suggestion. Hiding it breaks the guidelines.",
+    publicNote:
+      "People see your suggestion with your name, how long you've lived here and roughly how far away you live.",
+    post: 'Post suggestion',
+    posting: 'Posting…',
+    posted: 'Thanks! Your suggestion is posted.',
+    yourRequest: {
+      title: 'This is your request',
+      message: 'People nearby suggest places here. Mark the ones that help.',
+    },
+    closed: {
+      title: 'This request is closed',
+      message: 'It no longer takes suggestions.',
+    },
+    backToRequest: 'Back to the request',
+    errors: {
+      body: 'Say a little more: at least 10 characters.',
+      how: 'Choose how you know.',
+      connected: 'Say whether you are connected to this place.',
+      offensive: 'Remove the offensive words.',
+      contact:
+        "Phone numbers and links can't go in a suggestion. Add them to the place's details instead.",
+      placeUnavailable: 'This place is closed or no longer listed. Choose another.',
+      tooMany: "You've already made 3 suggestions on this request.",
+      closed: 'This request no longer takes suggestions.',
+      ownRequest: "You can't suggest on your own request.",
+      tooManyHour: (seconds: number) =>
+        `You've suggested a lot in the last hour. You can suggest again in ${waitFor(seconds)}.`,
+      offline:
+        "You're offline. Your suggestion is saved on this device, and we'll post it when you're back online.",
+    },
   },
 
   /** Someone as others see them, next to what they posted. */

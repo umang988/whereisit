@@ -28,6 +28,11 @@ export const appRoutes: Route[] = [
     data: { doc: 'guidelines' },
   },
   {
+    // Over the request, like it outside the tabs. Anyone can fill it in; Post asks for sign-in.
+    path: 'requests/:id/suggest',
+    loadComponent: () => import('./suggestions/suggest-page').then((m) => m.SuggestPage),
+  },
+  {
     // Outside the tabs and the area guard: links to a request open from anywhere.
     path: 'requests/:id',
     loadComponent: () =>

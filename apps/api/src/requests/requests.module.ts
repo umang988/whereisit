@@ -57,5 +57,6 @@ export class RequestsController {
   imports: [UsersModule, GeoModule, CatalogModule, MediaModule],
   controllers: [RequestsController],
   providers: [RequestsService],
+  exports: [RequestsService],
 })
 export class RequestsModule {}

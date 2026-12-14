@@ -1,4 +1,4 @@
-import { isSimilarName, nameSimilarity } from './place-names';
+import { isSimilarName, nameSimilarity, SEARCH_MATCH_THRESHOLD, searchScore } from './place-names';
 
 describe('isSimilarName', () => {
   it.each([
@@ -47,5 +47,32 @@ describe('isSimilarName', () => {
   it('finds nothing alike in names made only of joining words or punctuation', () => {
     expect(nameSimilarity('The', 'The')).toBe(0);
     expect(nameSimilarity('---', 'Lakshmi Tailors')).toBe(0);
+  });
+});
+
+describe('searchScore', () => {
+  it.each([
+    ['laks', 'Lakshmi Tailors'],
+    ['laxmi', 'Lakshmi Tailors'],
+    ['Lakshmi tail', 'Lakshmi Tailors'],
+    ['tailor', 'Lakshmi Tailors'],
+    ['shri', 'Shree Ganesh Kirana'],
+    ['ganesh', 'Shree Ganesh Kirana'],
+  ])('%j finds %j as you type', (typed, name) => {
+    expect(searchScore(typed, name)).toBe(1);
+  });
+
+  it('tolerates a typo in a whole word', () => {
+    expect(searchScore('Lakshmi Tailers', 'Lakshmi Tailors')).toBeGreaterThanOrEqual(
+      SEARCH_MATCH_THRESHOLD,
+    );
+  });
+
+  it.each([
+    ['ganesh', 'Lakshmi Tailors'],
+    ['xyz', 'Lakshmi Tailors'],
+    ['the', 'Lakshmi Tailors'],
+  ])('%j does not find %j', (typed, name) => {
+    expect(searchScore(typed, name)).toBeLessThan(SEARCH_MATCH_THRESHOLD);
   });
 });

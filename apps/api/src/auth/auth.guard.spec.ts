@@ -73,6 +73,16 @@ describe('AuthGuard', () => {
     );
   });
 
+  it('identifies the viewer on public routes when the token is good, and ignores a bad one', async () => {
+    const signedIn = context(new ExampleController(), 'open', await bearer(['user'], 'viewer-1'));
+    await expect(guard.canActivate(signedIn.ctx)).resolves.toBe(true);
+    expect(signedIn.request.user).toEqual({ id: 'viewer-1', roles: ['user'] });
+
+    const badToken = context(new ExampleController(), 'open', 'Bearer not-a-token');
+    await expect(guard.canActivate(badToken.ctx)).resolves.toBe(true);
+    expect(badToken.request.user).toBeUndefined();
+  });
+
   it('needs a token everywhere else', async () => {
     await expect(
       guard.canActivate(context(new ExampleController(), 'private').ctx),

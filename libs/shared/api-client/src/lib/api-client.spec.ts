@@ -6,12 +6,14 @@ import { firstValueFrom, TimeoutError } from 'rxjs';
 import {
   AuthApi,
   CatalogApi,
+  FeedApi,
   GeoApi,
   HealthApi,
   MediaApi,
   PlacesApi,
   provideApiClient,
   RequestsApi,
+  SuggestionsApi,
   UsersApi,
 } from './api-client';
 import { ApiError, apiErrorKind, toApiError } from './api-error';
@@ -51,6 +53,8 @@ function setUp(baseUrl = '/api') {
     media: TestBed.inject(MediaApi),
     requests: TestBed.inject(RequestsApi),
     places: TestBed.inject(PlacesApi),
+    suggestions: TestBed.inject(SuggestionsApi),
+    feed: TestBed.inject(FeedApi),
     http: controller,
   };
 }
@@ -375,6 +379,105 @@ describe('PlacesApi', () => {
     const one = firstValueFrom(places.byId('p 1'));
     http.expectOne({ method: 'GET', url: '/api/places/p%201' }).flush({ id: 'p 1' });
     expect(await one).toEqual({ id: 'p 1' });
+  });
+});
+
+describe('PlacesApi search', () => {
+  it('searches by name near a point, or lists a category without one', async () => {
+    const { places, http } = setUp();
+    const byName = firstValueFrom(places.search({ lat: 18.559, lng: 73.7868, q: 'laxmi' }));
+    const call = http.expectOne((r) => r.url === '/api/places/search');
+    expect(call.request.params.get('q')).toBe('laxmi');
+    expect(call.request.params.get('lat')).toBe('18.559');
+    expect(call.request.params.has('categoryId')).toBe(false);
+    call.flush([{ id: 'p1', distanceMeters: 350 }]);
+    expect(await byName).toEqual([{ id: 'p1', distanceMeters: 350 }]);
+
+    const byCategory = firstValueFrom(
+      places.search({ lat: 18.559, lng: 73.7868, categoryId: 'c1', limit: 5 }),
+    );
+    const second = http.expectOne((r) => r.url === '/api/places/search');
+    expect(second.request.params.has('q')).toBe(false);
+    expect(second.request.params.get('categoryId')).toBe('c1');
+    expect(second.request.params.get('limit')).toBe('5');
+    second.flush([]);
+    await byCategory;
+  });
+});
+
+describe('SuggestionsApi', () => {
+  const draft = {
+    clientRef: '01936f6c-0000-7000-8000-0000000000d2',
+    body: 'Did my suit in 2 days at a fair price.',
+    placeId: 'p1',
+    knowledgeSource: 'regular' as const,
+    affiliation: 'none' as const,
+  };
+
+  it('lists and posts suggestions on a request', async () => {
+    const { suggestions, http } = setUp();
+    const list = firstValueFrom(suggestions.forRequest('r 1'));
+    http.expectOne({ method: 'GET', url: '/api/requests/r%201/suggestions' }).flush([]);
+    expect(await list).toEqual([]);
+
+    const posted = firstValueFrom(suggestions.create('r1', draft));
+    const call = http.expectOne({ method: 'POST', url: '/api/requests/r1/suggestions' });
+    expect(call.request.body).toEqual(draft);
+    call.flush({ id: 's1' });
+    expect(await posted).toEqual({ id: 's1' });
+  });
+
+  it('names the suggestion already there when a place was suggested before', async () => {
+    const { suggestions, http } = setUp();
+    const refused = firstValueFrom(suggestions.create('r1', draft)).catch((error: unknown) => error);
+    http.expectOne({ method: 'POST', url: '/api/requests/r1/suggestions' }).flush(
+      { statusCode: 409, code: 'already_suggested', message: 'Already suggested.', suggestionId: 's0' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    const error = (await refused) as ApiError;
+    expect(error.code).toBe('already_suggested');
+    expect((error.body as { suggestionId: string }).suggestionId).toBe('s0');
+  });
+
+  it('marks and unmarks a suggestion helpful, and reads quotes for a place', async () => {
+    const { suggestions, http } = setUp();
+    const marked = firstValueFrom(suggestions.markHelpful('s1'));
+    const put = http.expectOne({ method: 'PUT', url: '/api/suggestions/s1/vote' });
+    expect(put.request.body).toEqual({});
+    put.flush({ helpfulCount: 3, helpfulByViewer: true });
+    expect(await marked).toEqual({ helpfulCount: 3, helpfulByViewer: true });
+
+    const unmarked = firstValueFrom(suggestions.unmarkHelpful('s1'));
+    http
+      .expectOne({ method: 'DELETE', url: '/api/suggestions/s1/vote' })
+      .flush({ helpfulCount: 2, helpfulByViewer: false });
+    expect(await unmarked).toEqual({ helpfulCount: 2, helpfulByViewer: false });
+
+    const quotes = firstValueFrom(suggestions.forPlace('p1'));
+    http.expectOne({ method: 'GET', url: '/api/places/p1/suggestions' }).flush([]);
+    expect(await quotes).toEqual([]);
+  });
+});
+
+describe('FeedApi', () => {
+  it('sends the area, radius and categories, and pages on', async () => {
+    const { feed, http } = setUp();
+    const page = firstValueFrom(
+      feed.list({ localityId: baner.id, radiusKm: 15, categoryIds: ['c1', 'c2'], cursor: '0.x' }),
+    );
+    const call = http.expectOne((r) => r.url === '/api/feed');
+    expect(call.request.params.get('localityId')).toBe(baner.id);
+    expect(call.request.params.get('radiusKm')).toBe('15');
+    expect(call.request.params.get('categoryIds')).toBe('c1,c2');
+    expect(call.request.params.get('cursor')).toBe('0.x');
+    call.flush({ items: [], nextCursor: null });
+    expect(await page).toEqual({ items: [], nextCursor: null });
+
+    const plain = firstValueFrom(feed.list({ localityId: baner.id, categoryIds: [] }));
+    const second = http.expectOne((r) => r.url === '/api/feed');
+    expect(second.request.params.keys()).toEqual(['localityId']);
+    second.flush({ items: [], nextCursor: null });
+    await plain;
   });
 });
 

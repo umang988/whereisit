@@ -74,11 +74,45 @@
 
         <section class="section" aria-labelledby="locals-heading">
           <h2 id="locals-heading">{{ m.place.whatLocalsSay }}</h2>
-          <wi-empty-state
-            icon="chatbubbles-outline"
-            [heading]="m.place.noQuotes"
-            [message]="m.place.noQuotesMessage"
-          />
+          @if (quotes.hasValue()) {
+            @if (quotes.value().length > 0) {
+              <ul class="quotes">
+                @for (quote of quotes.value(); track quote.id) {
+                  <li>
+                    <figure>
+                      @if (quote.affiliation !== 'none') {
+                        <p class="affiliation">
+                          <ion-icon name="link-outline" aria-hidden="true" />
+                          {{ m.suggestion.affiliation[quote.affiliation] }}
+                        </p>
+                      }
+                      <blockquote>{{ quote.body }}</blockquote>
+                      <figcaption>
+                        <a [routerLink]="['/requests', quote.requestId]">
+                          {{ m.place.quoteBy(quote.author.displayName, quote.knowledgeSource) }}
+                        </a>
+                      </figcaption>
+                    </figure>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <wi-empty-state
+                icon="chatbubbles-outline"
+                [heading]="m.place.noQuotes"
+                [message]="m.place.noQuotesMessage"
+              />
+            }
+          } @else if (quotes.error()) {
+            <div class="quotes-error" role="alert">
+              <p>{{ m.place.quotesFailed }}</p>
+              <ion-button fill="outline" size="small" (click)="quotes.reload()">
+                {{ m.common.retry }}
+              </ion-button>
+            </div>
+          } @else {
+            <wi-list-skeleton [rows]="2" />
+          }
         </section>
 
         <section class="section" aria-labelledby="details-heading">

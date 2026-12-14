@@ -13,10 +13,13 @@ import type {
   CodeSentDto,
   CreatePlaceRequest,
   CreateRequestRequest,
+  CreateSuggestionRequest,
   CreateUploadRequest,
   EmailCodeSentDto,
   EmailCodeStartRequest,
   EmailCodeVerifyRequest,
+  FeedPageDto,
+  FeedQuery,
   GeoSearchResultDto,
   GoogleSignInRequest,
   HealthDto,
@@ -27,15 +30,20 @@ import type {
   MediaDto,
   MediaUploadDto,
   MeDto,
+  NearbyPlaceDto,
   PhoneCheckStartRequest,
   PhoneCheckVerifyRequest,
   PlaceDto,
   PlacePageDto,
+  PlaceQuoteDto,
   RequestDto,
   RequestPageDto,
+  SearchPlacesQuery,
   SetProfilePhotoRequest,
   SimilarPlaceDto,
   SimilarPlacesQuery,
+  SuggestionDto,
+  SuggestionVoteDto,
   UpdateProfileRequest,
 } from '@whereisit/shared-models';
 import { map, type Observable } from 'rxjs';
@@ -280,6 +288,71 @@ export class PlacesApi extends ApiResource {
   byId(id: string): Observable<PlaceDto> {
     return this.get<PlaceDto>(`/places/${encodeURIComponent(id)}`);
   }
+
+  /**
+   * Places near a point, to pick one to suggest: by name with `q`, best match
+   * then nearest, or the nearest in a category with only `categoryId`.
+   */
+  search(query: SearchPlacesQuery): Observable<NearbyPlaceDto[]> {
+    let params = new HttpParams().set('lat', query.lat).set('lng', query.lng);
+    if (query.q) params = params.set('q', query.q);
+    if (query.categoryId) params = params.set('categoryId', query.categoryId);
+    if (query.limit) params = params.set('limit', query.limit);
+    return this.get<NearbyPlaceDto[]>('/places/search', params);
+  }
+}
+
+/**
+ * Suggestions (ANS-01..04) and what they say about places. Reading needs no
+ * account; suggesting and marking helpful need a verified phone (403 code
+ * `phone_required` otherwise).
+ */
+export class SuggestionsApi extends ApiResource {
+  /**
+   * A request's suggestions, best first, with trust lines. Signed in, each
+   * says whether the viewer marked it helpful.
+   */
+  forRequest(requestId: string): Observable<SuggestionDto[]> {
+    return this.get<SuggestionDto[]>(`/requests/${encodeURIComponent(requestId)}/suggestions`);
+  }
+
+  /**
+   * Suggests a place or gives advice. Send the same `clientRef` again to retry
+   * safely. Fails with code `already_suggested` (409, `suggestionId` in the
+   * body), `own_request`, `too_many_on_request`, `request_closed`,
+   * `place_unavailable`, `contact_details_not_allowed`, `content_not_allowed`,
+   * `name_required`, or `rate-limited`.
+   */
+  create(requestId: string, request: CreateSuggestionRequest): Observable<SuggestionDto> {
+    return this.post<SuggestionDto>(`/requests/${encodeURIComponent(requestId)}/suggestions`, request);
+  }
+
+  /** Marks a suggestion helpful. Fails with code `own_suggestion` on your own. */
+  markHelpful(suggestionId: string): Observable<SuggestionVoteDto> {
+    return this.put<SuggestionVoteDto>(`/suggestions/${encodeURIComponent(suggestionId)}/vote`, {});
+  }
+
+  unmarkHelpful(suggestionId: string): Observable<SuggestionVoteDto> {
+    return this.delete<SuggestionVoteDto>(`/suggestions/${encodeURIComponent(suggestionId)}/vote`);
+  }
+
+  /** What locals said about a place in their suggestions, best first. */
+  forPlace(placeId: string): Observable<PlaceQuoteDto[]> {
+    return this.get<PlaceQuoteDto[]>(`/places/${encodeURIComponent(placeId)}/suggestions`);
+  }
+}
+
+/** "Can you help?" (FEED-01). Readable without an account. */
+export class FeedApi extends ApiResource {
+  /** Open requests near an area, unanswered first. Pass `nextCursor` back as `cursor` for more. */
+  list(query: FeedQuery): Observable<FeedPageDto> {
+    let params = new HttpParams().set('localityId', query.localityId);
+    if (query.radiusKm) params = params.set('radiusKm', query.radiusKm);
+    if (query.categoryIds?.length) params = params.set('categoryIds', query.categoryIds.join(','));
+    if (query.cursor) params = params.set('cursor', query.cursor);
+    if (query.limit) params = params.set('limit', query.limit);
+    return this.get<FeedPageDto>('/feed', params);
+  }
 }
 
 export interface ApiClientOptions {
@@ -299,6 +372,8 @@ export function provideApiClient(options: ApiClientOptions): EnvironmentProvider
     { provide: MediaApi, useFactory: () => new MediaApi() },
     { provide: RequestsApi, useFactory: () => new RequestsApi() },
     { provide: PlacesApi, useFactory: () => new PlacesApi() },
+    { provide: SuggestionsApi, useFactory: () => new SuggestionsApi() },
+    { provide: FeedApi, useFactory: () => new FeedApi() },
   ]);
 }
 

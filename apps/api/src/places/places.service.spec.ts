@@ -386,6 +386,52 @@ describe('PlacesService (database)', () => {
     await expect(service.get(randomUUID())).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  describe('search, for picking a place to suggest', () => {
+    // In Kothrud, away from the other tests' places.
+    let kothrud: LocalityDto;
+    let footwear: string[];
+
+    beforeAll(async () => {
+      kothrud = (await new GeoService(db).listLocalities('pune')).find(
+        (l) => l.slug === 'kothrud',
+      ) as LocalityDto;
+      const person = await newPerson();
+      const add = async (name: string, east: number, north: number, categoryId = tailoring.id) =>
+        (
+          await service.create(
+            person.id,
+            form({ name, categoryId, location: near(kothrud.centroid, east, north) }),
+          )
+        ).place;
+      const shoes = await add('Kothari Footwear', 0, 0);
+      const mart = await add('Kothari Shoe Mart', 500, 0);
+      await add('Ganesh Kirana', 0, 200, grocery.id);
+      const closed = await add('Kothari Bags', 0, -300);
+      await db.update(places).set({ status: 'closed' }).where(eq(places.id, closed.id));
+      footwear = [shoes.id, mart.id];
+    });
+
+    it('finds places by what is typed, best match then nearest, active only', async () => {
+      const found = await service.search(kothrud.centroid, { q: 'kotha', limit: 8 });
+      expect(found.map((p) => p.name)).toEqual(['Kothari Footwear', 'Kothari Shoe Mart']);
+      expect(found.map((p) => p.distanceMeters)).toEqual([0, 500]);
+      expect(found[0]).not.toHaveProperty('phone');
+    });
+
+    it('tolerates a spelling mistake', async () => {
+      const found = await service.search(kothrud.centroid, { q: 'Kothary footware', limit: 8 });
+      expect(found[0]?.name).toBe('Kothari Footwear');
+    });
+
+    it('lists the nearest places in a category without a name', async () => {
+      const found = await service.search(kothrud.centroid, { categoryId: grocery.id, limit: 3 });
+      expect(found[0]?.name).toBe('Ganesh Kirana');
+      expect(found.every((p) => p.category.id === grocery.id)).toBe(true);
+      const tailors = await service.search(kothrud.centroid, { categoryId: tailoring.id, limit: 2 });
+      expect(tailors.map((p) => p.id)).toEqual(footwear);
+    });
+  });
+
   it('lists the active places in a locality, newest first, page by page', async () => {
     const list = async (cursor?: string) =>
       service.listForLocality(hadapsar.id, { cursor, limit: 25 });

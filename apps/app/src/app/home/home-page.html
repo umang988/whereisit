@@ -3,7 +3,19 @@
     <ion-title role="heading" aria-level="1">{{ m.home.title }}</ion-title>
   </ion-toolbar>
   <ion-toolbar>
-    <wi-area-button />
+    <div class="filters">
+      <wi-area-button />
+      <ion-button
+        class="categories"
+        fill="clear"
+        size="small"
+        [attr.aria-label]="m.home.categoriesLabel(categorySummary())"
+        (click)="chooseCategories()"
+      >
+        <ion-icon slot="start" name="options-outline" aria-hidden="true" />
+        <span class="summary">{{ categorySummary() }}</span>
+      </ion-button>
+    </div>
   </ion-toolbar>
 </ion-header>
 
@@ -22,10 +34,17 @@
     @case ('empty') {
       <wi-empty-state
         icon="chatbubbles-outline"
-        [heading]="m.home.emptyTitle"
-        [message]="m.home.emptyMessage"
+        [heading]="filtered() ? m.home.emptyFilteredTitle : m.home.emptyTitle"
+        [message]="filtered() ? m.home.emptyFilteredMessage : m.home.emptyMessage"
       >
-        <ion-button (click)="ask()">{{ m.home.ask }}</ion-button>
+        @if (filtered()) {
+          <ion-button (click)="showAllCategories()">{{ m.home.showAll }}</ion-button>
+        } @else {
+          <ion-button (click)="ask()">{{ m.home.ask }}</ion-button>
+        }
+        @if (canWiden()) {
+          <ion-button fill="outline" (click)="widen()">{{ m.home.wider }}</ion-button>
+        }
         <ion-button fill="outline" (click)="changeArea()">{{ m.home.changeArea }}</ion-button>
       </wi-empty-state>
     }
@@ -38,11 +57,19 @@
               <ion-label>
                 <h3>{{ request.title }}</h3>
                 <p>
-                  {{ m.request.meta(request.area.locality.name, request.createdAt) }} ·
+                  {{ m.request.meta(where(request), request.createdAt) }} ·
                   {{ m.request.urgency[request.urgency] }}
                 </p>
-                @if (request.category; as category) {
-                  <p>{{ category.name }}</p>
+                <p>
+                  @if (request.category; as category) {
+                    {{ category.name }} ·
+                  }
+                  <span [class.unanswered]="request.suggestionsCount === 0">
+                    {{ m.home.suggestions(request.suggestionsCount) }}
+                  </span>
+                </p>
+                @if (request.author.id === me()) {
+                  <p class="yours">{{ m.home.yours }}</p>
                 }
               </ion-label>
               @if (request.photo; as photo) {

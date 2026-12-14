@@ -1,3 +1,30 @@
+.filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wi-space-2);
+  min-width: 0;
+
+  wi-area-button {
+    min-width: 0;
+  }
+}
+
+.categories {
+  --color: var(--wi-color-text-muted);
+  flex: none;
+  max-width: 50%;
+  min-height: var(--wi-touch-target);
+  margin: 0 var(--wi-space-2) 0 0;
+  text-transform: none;
+
+  .summary {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .list-heading {
   margin: var(--wi-space-4) var(--wi-space-4) var(--wi-space-2);
   font-size: var(--wi-font-size-md);
@@ -15,6 +42,16 @@ ion-label h3 {
   font-weight: var(--wi-font-weight-bold);
   line-height: var(--wi-line-height-tight);
   white-space: normal;
+}
+
+// "No suggestions yet" is the reason to open it: helpers go there first.
+.unanswered {
+  color: var(--wi-color-text);
+  font-weight: var(--wi-font-weight-medium);
+}
+
+.yours {
+  color: var(--wi-color-primary);
 }
 
 ion-thumbnail {

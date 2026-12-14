@@ -2,8 +2,10 @@ import { Body, Controller, Get, Ip, Module, Param, Post, Query, Res } from '@nes
 import {
   createPlaceSchema,
   listPlacesQuerySchema,
+  type NearbyPlaceDto,
   type PlaceDto,
   type PlacePageDto,
+  searchPlacesQuerySchema,
   type SimilarPlaceDto,
   type SimilarPlacesQuery,
   similarPlacesQuerySchema,
@@ -21,6 +23,9 @@ import { PlacesService } from './places.service';
 
 /** Per network address: the app checks once the name and pin settle, not on every key. */
 export const SIMILAR_PLACES_LIMIT: RateLimit = { limit: 60, windowSeconds: 60 };
+
+/** Per network address. The app waits for a pause in typing before searching. */
+export const PLACE_SEARCH_LIMIT: RateLimit = { limit: 120, windowSeconds: 60 };
 
 @Controller('places')
 export class PlacesController {
@@ -70,6 +75,21 @@ export class PlacesController {
     return this.places.similar(query.name, query);
   }
 
+  /**
+   * Places near a point by name, or the nearest in a category: for picking a
+   * place to suggest. Readable without an account, like every place.
+   */
+  @Public()
+  @Get('search')
+  async search(
+    @Query(new ZodValidationPipe(searchPlacesQuerySchema))
+    query: z.output<typeof searchPlacesQuerySchema>,
+    @Ip() ip: string,
+  ): Promise<NearbyPlaceDto[]> {
+    await this.limiter.consume(`places:search:${ip}`, PLACE_SEARCH_LIMIT);
+    return this.places.search(query, query);
+  }
+
   @Public()
   @Get(':id')
   get(@Param('id', new ZodValidationPipe(z.uuid())) id: string): Promise<PlaceDto> {
@@ -82,5 +102,6 @@ export class PlacesController {
   imports: [GeoModule, CatalogModule, MediaModule],
   controllers: [PlacesController],
   providers: [PlacesService],
+  exports: [PlacesService],
 })
 export class PlacesModule {}

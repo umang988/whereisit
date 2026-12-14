@@ -54,8 +54,13 @@ export class Session {
     return this.restoring;
   }
 
-  /** A valid access token, refreshed shortly before it expires. Null when not signed in. */
+  /**
+   * A valid access token, refreshed shortly before it expires. Null when not
+   * signed in. At start it waits for a saved session to come back, so public
+   * calls say who is asking too (a suggestion list shows the viewer's marks).
+   */
   async accessToken(): Promise<string | null> {
+    if (this.restoring && this.state() === 'restoring') await this.restoring;
     const access = this.access;
     if (!access) return null;
     if (Date.now() < access.refreshAt) return access.token;

@@ -395,3 +395,100 @@ Release 3 sessions are planned when R2 is done, from the R3 rows in the backlog.
 - Put `@VerifiedPhone()` on suggest and vote routes. In the app, use `AuthGate.requireVerifiedPhone('suggest')`.
 - Picking an existing place by name in the area needs a new endpoint. `/places/similar` only looks within 100 m of a pin.
 - The place page's "What locals say" section is where quotes from suggestions go. `confirmationsCount` and `lastConfirmedAt` are ready for S08.
+
+### S07 Suggestions and trust: 2026-12-14, done
+
+**Built**
+- Tables `suggestions` and `suggestion_votes` (migration `0006_suggestions`), and `requests.suggestions_count`.
+  - A suggestion has the request, author, `client_ref`, body, an optional place, `knowledge_source`, `affiliation`, `score`, `helpful_count` and a status (visible, removed).
+  - One visible suggestion per place per request (a partial unique index).
+  - A vote stores its weight. The requests location index is now on `location::geography`, for radius queries.
+- Ranking (`ranking/scores.ts`): `voteWeight()` and `suggestionScore()` as in PRD §9. A vote weighs 0 from an account under 7 days old, without a verified phone, or linked to the place; otherwise min(1 + log10(1 + local reputation), 3). Each vote recounts the suggestion's score. Ties go to the newer suggestion.
+- Distance bands (`geo/distance.ts`): same area, under 2 km, 2 to 5 km, 5 to 10 km, farther. They are measured between the suggester's home locality and the request's locality, never from a person's location. Without a home area there is no band.
+- API (`suggestions/`):
+  - `POST /api/requests/:id/suggestions` needs a verified phone. Sending the same `clientRef` again answers 200 with the first suggestion.
+  - Body 10 to 1000 characters. Advice without a place is allowed. "How do you know" is required, and so is the connection answer.
+  - Refused:
+    - Profanity: `content_not_allowed`.
+    - Phone numbers, links and emails in the text: `contact_details_not_allowed`. They belong on the place.
+    - A closed or missing place: `place_unavailable`.
+    - Your own request: 403 `own_request`.
+    - A request no longer open or answered: 409 `request_closed`.
+    - A place already suggested on the request: 409 `already_suggested`, with `suggestionId`.
+    - More than 3 per person per request: 409 `too_many_on_request`.
+    - More than 20 an hour per account: 429. Both limits are counted in the database under an advisory lock.
+  - The first suggestion moves the request from open to answered.
+  - `GET /api/requests/:id/suggestions` is public and ranked, at most 100. Each suggestion has its place (with phone and distance from the request area), the author, the trust line (band and confirmed suggestions), `helpfulCount`, and `helpfulByViewer` when a token is sent.
+  - `PUT` and `DELETE /api/suggestions/:id/vote` need a verified phone. Not on your own suggestion (403 `own_suggestion`). Limited to 120 per 10 minutes per account.
+  - `GET /api/places/:id/suggestions`: what locals said about a place, newest 20.
+- `GET /api/places/search?lat=&lng=&q=|categoryId=` (public, 120 a minute per IP): active places within 10 km. By name it tolerates typos word by word, with prefixes and folded spellings ("Kothary footware" finds Kothari Footwear). By category it lists the nearest first.
+- `GET /api/feed?localityId=&radiusKm=&categoryIds=&cursor=` (public): open and answered requests within 5 km of the area's centre (at most 25). Unanswered ones come first, then the newest, with keyset paging. A request drops out after 2, 8 or 30 days, by urgency. A category filter keeps requests without a category. The distance is rounded to 100 m.
+- Auth: a valid token on a `@Public()` route now identifies the caller (`@Viewer()`). A bad token there is ignored.
+- App:
+  - Request page:
+    - Suggestions ranked, each with the connection label first, the place (linked) with its area and distance, what they said, and the trust line: "Arjun Kale lives 2 to 5 km away, 9 years in Pune, goes there regularly". Then the place's confirmations, Helpful (n), Call and Directions.
+    - Helpful asks for sign-in and the phone check when needed, then counts at once and is put back with a message if the API refuses. Your own suggestion shows "Your suggestion · n people found this helpful".
+    - Empty, error and loading states. "Suggest a place" stays at the bottom for everyone but the asker while the request is open. The list reloads when coming back.
+  - Suggest (`/requests/:id/suggest`):
+    - "For: …", then places of the request's category nearby, or search by name. Places already suggested are marked; choosing one points to it ("See the suggestions").
+    - "Add a place that isn't listed" opens Add a place in pick mode. "Not about one place?" leads to advice.
+    - Why, or your advice. How do you know (worded for a place or for advice). Are you connected (only with a place, with a note that saying so is fine).
+    - The draft is kept per request on the device and posted when back online.
+    - Post asks for sign-in, the phone check and a name only then. The API's refusals show next to the field.
+  - Home ("Can you help?"):
+    - The feed with distance for other areas ("Aundh · 2.2 km"), the suggestion count ("No suggestions yet" stands out), and "Your request".
+    - A "Categories you know" filter, kept on the device.
+    - Empty states offer "Show all categories", "Show requests farther away" (15 km) and "Change area".
+  - Place page: "What locals say" quotes each suggestion of the place with the connection label and who said it, linking to the request.
+  - `Session.accessToken()` waits for a session restore in progress (found in the browser check, below).
+- Tests: API 295 (was 238), shared-models 142 (was 125), api-client 35 (was 30), app 286 (was 251). A mutation check: counting votes instead of summing their weights fails the ranking test.
+
+**Decisions** (inside the architecture doc and PRD §9, no new ADR)
+- The tables are named `suggestions` and `suggestion_votes`, after the glossary, not `answers` and `votes`. The architecture doc is updated, including `suggestion_id` in outcomes and confirmations.
+- One suggestion per place per request. A second person is pointed to the first to mark it helpful, so votes gather on one card.
+- Contact details in a suggestion are refused, not flagged as on requests: a business's contact belongs on its place, and reaching people is what businesses pay for.
+- The helpful count shows every vote; ranking uses the weights. A vote from a 3-day-old account shows in the count but doesn't move the suggestion.
+- A vote's weight is fixed when it is cast. Local reputation counts as 0 and "linked to the place" as false until REP-01 (S08) and business links (R2).
+- `confirmedSuggestions` in the trust line is 0 until outcomes exist (S08). The app shows it only above 0.
+- The feed starts from the browsing area's centre, not the person's location: no location is needed, and it matches the "distance band" rule.
+- "Categories you know" lives on the device until helper preferences (S08).
+- The asker can mark other people's suggestions helpful. Accepting one is ANS-05 (S08).
+
+**Verified:** `npm run verify` green. Initial bundle 581.9 kB raw, 161 kB gzipped (was 576 and 160). The Suggest screen and the category filter are lazy chunks.
+- API end to end against the local database:
+  - Five people were signed in by email code and verified by WhatsApp code from the log. They were made 30 days old, so their votes weigh.
+  - Asha posted a request in Baner. Arjun (Aundh) suggested one tailor. Ravi (Baner) suggested another and said family runs it. Kiran (Kothrud) gave advice.
+  - With two votes, one vote and none, the order was Arjun, Ravi, Kiran, though Kiran's was newest. The bands were under 5 km, same area and 5 to 10 km.
+  - The feed listed unanswered requests first and this one with 3 suggestions. The place quoted Arjun. No home locality id was in any answer.
+- In headless Chrome at phone size, 29 checks passed:
+  - As a visitor: the ranked cards with trust lines, the "Family or friend runs it" label, advice without a place, the counts, "Suggest a place", and Helpful asking for sign-in.
+  - Signed in as Meera: her earlier mark shown as pressed. Marking Ravi's counted at once. After a reload, the tie went to the newer suggestion.
+  - Suggest: the category nearby with places already suggested marked; choosing one pointed to it; search by name; the missing answers named; a phone number refused next to the text; posted, back on the request with "Thanks! Your suggestion is posted." and "Your suggestion".
+  - Home: unanswered requests first, "Aundh · 2.2 km", 4 suggestions; the filter narrowed it to Home repairs.
+  - The place page quoted Arjun.
+  - No console errors except the deliberate 400.
+- Found and fixed in the browser check: at start, calls went out before the saved session was back. Signed-in-only calls retry after a 401, but the public suggestion list answered as if for a visitor, so your own Helpful marks didn't show after a reload. `Session.accessToken()` now waits for the restore. A test covers it.
+- Found and fixed by the new specs:
+  - Home's "load more" sent the whole feed object as its query.
+  - Screen readers read the place link as "Lakshmi TailorsBaner". It now has a hidden comma.
+- Checked against the ui-ux-design checklists. The gaps are under leftovers.
+- Not done this session: a check on the Android phone.
+
+**Leftovers and follow-ups**
+- For the founder: should suggestions from an owner or staff rank lower, or only carry the label as now? PRD §9 doesn't say.
+- Report and block on suggestions (MOD-01, S09). Removing a suggestion must lower `suggestions_count`, and move the request back to open when none are left.
+- The penalty and review for an undisclosed connection needs business links (R2) and the moderation queue (S09).
+- Editing or deleting your own suggestion isn't built. No story covers it yet.
+- Place search shows no "searching" sign while it waits (cosmetic).
+- The place page shows the newest 20 quotes, with no "more".
+- The initial bundle is 18 kB under its 600 kB warning. Split the messages by screen soon (noted in S06).
+- The dev database now holds S07 test people (`s07-…@example.com`), their requests and two places named Ganesh Tailors 50 m apart.
+- On the Android phone: the Suggest screen with the keyboard (the footer note hides while typing), the radio groups, and Call and Directions from a card.
+
+**Notes for S08**
+- `voteWeight()` already takes `localReputation` and `linkedToPlace`. `SuggestionsService.setHelpful` passes 0 and false: pass the real values once REP-01 exists.
+- `suggestionScore()` already takes worked, accepted, confirmations and reports upheld. `SuggestionsService.rescore` fills only the vote weights: add the outcomes.
+- `confirmedSuggestions` is set to 0 in `SuggestionsService.toDtos`.
+- Matching helpers can reuse `RequestsService.nearby` (radius on geography, categories, the urgency windows).
+- Helper preferences should take over "Categories you know" from the device (`FeedCategories`, key `wi.feedCategories.v1`).
+- Accepting a suggestion moves the request from answered to resolved. `@Viewer()` serves any public route with fields for the viewer.

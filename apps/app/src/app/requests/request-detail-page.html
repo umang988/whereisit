@@ -78,14 +78,49 @@
         </article>
 
         <section class="suggestions" aria-labelledby="suggestions-heading">
-          <h2 id="suggestions-heading">{{ m.request.suggestions(0) }}</h2>
-          <wi-empty-state
-            icon="chatbubbles-outline"
-            [heading]="m.request.noSuggestions"
-            [message]="m.request.noSuggestionsMessage(request.area.locality.name)"
-          />
+          <h2 id="suggestions-heading">{{ m.request.suggestions(count()) }}</h2>
+          @if (list(); as list) {
+            @if (list.length > 0) {
+              <ol class="suggestion-list">
+                @for (suggestion of list; track suggestion.id) {
+                  <li>
+                    <wi-suggestion-card
+                      [suggestion]="suggestion"
+                      [area]="request.area.locality.name"
+                      [mine]="suggestion.author.id === me()"
+                      (helpful)="toggleHelpful($event)"
+                    />
+                  </li>
+                }
+              </ol>
+            } @else {
+              <wi-empty-state
+                icon="chatbubbles-outline"
+                [heading]="m.request.noSuggestions"
+                [message]="mine() ? m.request.noSuggestionsMessage(request.area.locality.name) : m.request.beFirst"
+              />
+            }
+          } @else if (suggestions.error()) {
+            <div class="suggestions-error">
+              <p>{{ m.request.suggestionsFailed }}</p>
+              <ion-button fill="outline" (click)="suggestions.reload()">{{ m.common.retry }}</ion-button>
+            </div>
+          } @else {
+            <wi-list-skeleton [rows]="2" />
+          }
         </section>
       }
     }
   }
 </ion-content>
+
+@if (canSuggest()) {
+  <ion-footer>
+    <div class="suggest">
+      <ion-button expand="block" (click)="suggest()">
+        <ion-icon slot="start" name="add" aria-hidden="true" />
+        {{ m.request.suggest }}
+      </ion-button>
+    </div>
+  </ion-footer>
+}

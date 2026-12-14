@@ -3,6 +3,8 @@ import {
   type createPlaceSchema,
   DUPLICATE_RADIUS_METERS,
   type LatLng,
+  type NearbyPlaceDto,
+  PLACE_SEARCH_RADIUS_METERS,
   type PlaceDto,
   type PlaceErrorCode,
   type PlacePageDto,
@@ -10,6 +12,7 @@ import {
   type PlaceSummaryDto,
   type PossibleDuplicateErrorDto,
   type SimilarPlaceDto,
+  type SuggestedPlaceDto,
 } from '@whereisit/shared-models';
 import { and, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -22,8 +25,14 @@ import { DB, type Database, type Executor, isUniqueViolation } from '../db/datab
 import { type Place, places } from '../db/schema';
 import { GeoService } from '../geo/geo.service';
 import { MediaService } from '../media/media.service';
+import { metersBetween, roundMeters } from '../geo/distance';
 import { checkContent } from '../moderation/content-checks';
-import { nameSimilarity, SIMILAR_NAME_THRESHOLD } from './place-names';
+import {
+  nameSimilarity,
+  SEARCH_MATCH_THRESHOLD,
+  searchScore,
+  SIMILAR_NAME_THRESHOLD,
+} from './place-names';
 
 export type NewPlace = z.output<typeof createPlaceSchema>;
 
@@ -169,6 +178,78 @@ export class PlacesService {
       ...summary,
       distanceMeters: Math.round(alike[i].distance / 5) * 5,
     }));
+  }
+
+  /**
+   * Active places near a point for picking one to suggest: matching the typed
+   * name, best match then nearest first, or with only a category, the nearest
+   * in it. Within PLACE_SEARCH_RADIUS_METERS.
+   */
+  async search(
+    from: LatLng,
+    { q, categoryId, limit }: { q?: string; categoryId?: string; limit: number },
+  ): Promise<NearbyPlaceDto[]> {
+    const point = pointSql(from);
+    const distance = sql<number>`ST_Distance(${places.location}::geography, ${point})`;
+    const nearby = await this.db
+      .select({ place: places, distance })
+      .from(places)
+      .where(
+        and(
+          eq(places.status, 'active'),
+          categoryId ? eq(places.categoryId, categoryId) : undefined,
+          sql`ST_DWithin(${places.location}::geography, ${point}, ${PLACE_SEARCH_RADIUS_METERS})`,
+        ),
+      )
+      .orderBy(distance)
+      // Names are matched in TypeScript (Hinglish spellings); the nearest few hundred are plenty.
+      .limit(q ? 300 : limit);
+    const found = q
+      ? nearby
+          .map((row) => ({ ...row, score: searchScore(q, row.place.name) }))
+          .filter((row) => row.score >= SEARCH_MATCH_THRESHOLD)
+          .sort((a, b) => b.score - a.score || a.distance - b.distance)
+          .slice(0, limit)
+      : nearby;
+    const summaries = await this.toSummaries(found.map((row) => row.place));
+    return summaries.map((summary, i) => ({
+      ...summary,
+      distanceMeters: roundMeters(found[i].distance, 50),
+    }));
+  }
+
+  /** True for a place people can suggest now: it exists and is active. */
+  async isSuggestable(id: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ status: places.status })
+      .from(places)
+      .where(eq(places.id, id))
+      .limit(1);
+    return row?.status === 'active';
+  }
+
+  /**
+   * Places as suggestions show them, by id, with their public phone and the
+   * distance from `from` (the request's area centre). Removed ones are left out.
+   */
+  async suggestedPlaces(ids: readonly string[], from: LatLng): Promise<Map<string, SuggestedPlaceDto>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select()
+      .from(places)
+      .where(and(inArray(places.id, unique), sql`${places.status} <> 'removed'`));
+    const summaries = await this.toSummaries(rows);
+    return new Map(
+      rows.map((row, i) => [
+        row.id,
+        {
+          ...summaries[i],
+          phone: row.phoneEnc ? this.cipher.decrypt(row.phoneEnc) : null,
+          distanceMeters: roundMeters(metersBetween(from, row.location), 50),
+        },
+      ]),
+    );
   }
 
   /** One place, as anyone sees it. Removed places are gone for everyone. */

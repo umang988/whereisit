@@ -39,8 +39,19 @@ export const CurrentUser = createParamDecorator((_: unknown, context: ExecutionC
 });
 
 /**
+ * On a `@Public()` route, the caller if they sent a valid access token, else
+ * null. For answers that differ a little for the viewer, such as which
+ * suggestions they marked helpful. An expired token reads as no account.
+ */
+export const Viewer = createParamDecorator(
+  (_: unknown, context: ExecutionContext): AuthUser | null =>
+    context.switchToHttp().getRequest<AuthenticatedRequest>().user ?? null,
+);
+
+/**
  * Global guard: every route needs `Authorization: Bearer <access token>` unless
  * marked `@Public()`, so a forgotten decorator locks a route rather than opening it.
+ * On public routes a valid token still identifies the caller (`@Viewer()`).
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -52,11 +63,14 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
-
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const [scheme, token] = (request.headers.authorization ?? '').split(' ');
     const user = scheme === 'Bearer' && token ? await this.tokens.verify(token) : null;
+
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) {
+      if (user) request.user = user;
+      return true;
+    }
     if (!user) throw authError('access_token_invalid');
     request.user = user;
 

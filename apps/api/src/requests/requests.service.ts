@@ -1,6 +1,9 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   type createRequestSchema,
+  FEED_WINDOW_DAYS,
+  type FeedPageDto,
+  type LatLng,
   type RequestDto,
   type RequestErrorCode,
   type RequestPageDto,
@@ -8,7 +11,7 @@ import {
   suggestCategories,
   type ValidationIssueDto,
 } from '@whereisit/shared-models';
-import { and, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { CatalogService } from '../catalog/catalog.service';
 import { apiError, invalidFields } from '../common/api-errors';
@@ -27,6 +30,29 @@ export const REQUESTS_PER_HOUR = 5;
 
 /** Statuses anyone can see in lists. Closed and removed requests are left out. */
 const LISTED: RequestStatus[] = ['open', 'answered', 'resolved'];
+
+/** Requests still looking for suggestions (ANS-01, FEED-01). */
+export const TAKING_SUGGESTIONS: RequestStatus[] = ['open', 'answered'];
+
+/** What the suggestions module needs to know about a request. */
+export interface RequestForSuggestions {
+  id: string;
+  authorId: string;
+  status: RequestStatus;
+  cityId: string;
+  localityId: string;
+  /** The locality's centre: public, unlike anyone's position. */
+  location: LatLng;
+}
+
+export interface NearbyQuery {
+  /** The centre of the area being browsed. */
+  from: LatLng;
+  radiusMeters: number;
+  categoryIds?: readonly string[];
+  cursor?: string;
+  limit: number;
+}
 
 /**
  * Owns the `requests` table: posting (ASK-01) with its limits and checks
@@ -145,6 +171,89 @@ export class RequestsService {
     return this.toDto(row);
   }
 
+  /** A request that isn't removed, as the suggestions module needs it. */
+  async findForSuggestions(id: string): Promise<RequestForSuggestions | undefined> {
+    const [row] = await this.db
+      .select({
+        id: requests.id,
+        authorId: requests.authorId,
+        status: requests.status,
+        cityId: requests.cityId,
+        localityId: requests.localityId,
+        location: requests.location,
+      })
+      .from(requests)
+      .where(eq(requests.id, id))
+      .limit(1);
+    return row && row.status !== 'removed' ? row : undefined;
+  }
+
+  /** Counts a new suggestion, in the transaction that adds it. The first one makes the request `answered`. */
+  async suggestionAdded(id: string, tx: Executor): Promise<void> {
+    await tx
+      .update(requests)
+      .set({
+        suggestionsCount: sql`${requests.suggestionsCount} + 1`,
+        status: sql`case when ${requests.status} = 'open' then 'answered'::request_status else ${requests.status} end`,
+      })
+      .where(eq(requests.id, id));
+  }
+
+  /**
+   * "Can you help?" (FEED-01): requests still taking suggestions within the
+   * radius, unanswered first, then newest first. A request leaves the feed
+   * after its urgency's window (FEED_WINDOW_DAYS). With categories, only
+   * those, plus requests without a category.
+   */
+  async nearby({ from, radiusMeters, categoryIds, cursor, limit }: NearbyQuery): Promise<FeedPageDto> {
+    const point = sql`ST_SetSRID(ST_MakePoint(${from.lng}, ${from.lat}), 4326)::geography`;
+    const answered = sql<boolean>`(${requests.suggestionsCount} > 0)`;
+    const window = sql`make_interval(days => case ${requests.urgency}
+      when 'today' then ${FEED_WINDOW_DAYS.today}::int
+      when 'this_week' then ${FEED_WINDOW_DAYS.this_week}::int
+      else ${FEED_WINDOW_DAYS.whenever}::int end)`;
+    // The cursor is the last item seen: its bucket (0 unanswered, 1 answered) and id.
+    const after = cursor ? { answered: cursor.startsWith('1.'), id: cursor.slice(2) } : null;
+    const rows = await this.db
+      .select({
+        request: requests,
+        answered,
+        distance: sql<number>`ST_Distance(${requests.location}::geography, ${point})`,
+      })
+      .from(requests)
+      .where(
+        and(
+          inArray(requests.status, TAKING_SUGGESTIONS),
+          sql`ST_DWithin(${requests.location}::geography, ${point}, ${radiusMeters})`,
+          sql`${requests.createdAt} > now() - ${window}`,
+          categoryIds?.length
+            ? or(inArray(requests.categoryId, [...categoryIds]), isNull(requests.categoryId))
+            : undefined,
+          after
+            ? after.answered
+              ? and(gt(requests.suggestionsCount, 0), lt(requests.id, after.id))
+              : or(
+                  and(eq(requests.suggestionsCount, 0), lt(requests.id, after.id)),
+                  gt(requests.suggestionsCount, 0),
+                )
+            : undefined,
+        ),
+      )
+      // false sorts before true: unanswered first. Ids are UUID v7: newest first.
+      .orderBy(asc(answered), desc(requests.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const dtos = await this.toDtos(page.map((row) => row.request));
+    const last = page[page.length - 1];
+    return {
+      items: dtos.map((dto, i) => ({
+        ...dto,
+        distanceMeters: Math.round(page[i].distance / 100) * 100,
+      })),
+      nextCursor: rows.length > limit ? `${last.answered ? 1 : 0}.${last.request.id}` : null,
+    };
+  }
+
   /** The chosen category, or one suggested from the text when the app sent none. */
   private async categoryFor(input: NewRequest, issues: ValidationIssueDto[]): Promise<string | null> {
     if (input.categoryId === null) return null;
@@ -222,6 +331,7 @@ export class RequestsService {
         photo: (row.photoId && photos.get(row.photoId)) || null,
         status: row.status,
         author,
+        suggestionsCount: row.suggestionsCount,
         createdAt: row.createdAt.toISOString(),
       };
     });

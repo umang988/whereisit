@@ -1,0 +1,164 @@
+.for {
+  margin: var(--wi-space-4) var(--wi-space-4) 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+}
+
+.section {
+  padding: 0 var(--wi-space-4);
+  margin-top: var(--wi-space-6);
+
+  &:last-child {
+    margin-bottom: var(--wi-space-6);
+  }
+
+  h2 {
+    margin: 0 0 var(--wi-space-2);
+    font-size: var(--wi-font-size-md);
+    font-weight: var(--wi-font-weight-bold);
+  }
+}
+
+ion-searchbar {
+  padding-inline: 0;
+}
+
+.results-heading {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+  font-weight: var(--wi-font-weight-bold);
+}
+
+.results {
+  margin: 0;
+
+  ion-item {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+    min-height: var(--wi-touch-target);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: var(--wi-font-size-md);
+  }
+}
+
+.here {
+  display: flex;
+  align-items: center;
+  gap: var(--wi-space-1);
+}
+
+.chosen {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wi-space-3);
+  padding: var(--wi-space-3);
+  border: 1px solid var(--wi-color-border-strong);
+  border-radius: var(--wi-radius-md);
+  background: var(--wi-color-surface-community);
+
+  > ion-icon {
+    flex: none;
+    margin-top: 2px;
+    font-size: 20px;
+    color: var(--wi-color-text-muted);
+  }
+
+  ion-button {
+    flex: none;
+    margin: 0;
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.chosen-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.chosen-name {
+  margin: 0;
+  font-weight: var(--wi-font-weight-bold);
+}
+
+.meta {
+  margin: var(--wi-space-1) 0 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+}
+
+.already {
+  margin-top: var(--wi-space-2);
+  padding: var(--wi-space-3);
+  border: 1px solid var(--wi-color-warning);
+  border-radius: var(--wi-radius-md);
+  font-size: var(--wi-font-size-sm);
+
+  p {
+    margin: 0 0 var(--wi-space-2);
+  }
+
+  ion-button {
+    margin: 0;
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.add-place {
+  margin: var(--wi-space-3) 0 0;
+  min-height: var(--wi-touch-target);
+}
+
+.note,
+.help {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+}
+
+.help {
+  margin: 0 0 var(--wi-space-2);
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+
+  ion-item {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.field-error {
+  margin: var(--wi-space-2) 0 0;
+  color: var(--wi-color-danger);
+  font-size: var(--wi-font-size-sm);
+
+  // Stays in the page while empty, so screen readers announce the message when it appears.
+  &:empty {
+    margin: 0;
+  }
+}
+
+.post {
+  padding: var(--wi-space-2) var(--wi-space-4) var(--wi-space-3);
+  border-top: 1px solid var(--wi-color-border);
+  background: var(--wi-color-surface);
+
+  ion-button {
+    margin: 0;
+    min-height: var(--wi-touch-target);
+  }
+}
+
+.public-note {
+  margin: 0 0 var(--wi-space-2);
+  color: var(--wi-color-text-muted);
+  font-size: var(--wi-font-size-sm);
+  text-align: center;
+}

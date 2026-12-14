@@ -1,7 +1,6 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Capacitor } from '@capacitor/core';
 import { IonBackButton } from '@ionic/angular/ion-back-button';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonButtons } from '@ionic/angular/ion-buttons';
@@ -11,33 +10,19 @@ import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonTitle } from '@ionic/angular/ion-title';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { NavController } from '@ionic/angular/nav-controller';
-import { apiErrorKind, PlacesApi } from '@whereisit/api-client';
-import type { LatLng } from '@whereisit/shared-models';
+import { apiErrorKind, PlacesApi, SuggestionsApi } from '@whereisit/api-client';
 import { MESSAGES } from '../i18n/messages';
 import { PinMap } from '../map/pin-map';
+import { directionsUrl, externalLinkTarget } from './directions';
 import { EmptyState } from '../ui/empty-state';
 import { ErrorState } from '../ui/error-state';
 import { ListSkeleton } from '../ui/list-skeleton';
 
 /**
- * A link that opens the phone's own maps app with directions: the Android
- * chooser through `geo:`, Apple Maps on iOS, Google Maps on the web.
- */
-export function directionsUrl(
-  point: LatLng,
-  name: string,
-  platform: string = Capacitor.getPlatform(),
-): string {
-  const at = `${point.lat},${point.lng}`;
-  if (platform === 'android') return `geo:0,0?q=${at}(${encodeURIComponent(name)})`;
-  if (platform === 'ios') return `https://maps.apple.com/?daddr=${at}&q=${encodeURIComponent(name)}`;
-  return `https://www.google.com/maps/dir/?api=1&destination=${at}`;
-}
-
-/**
- * A place as anyone sees it (PLACE-02), docs/design/UX.md §3. What locals say
- * arrives with suggestions (S07) and confirmations with the outcome loop (S08).
- * A merged place opens the place it was folded into.
+ * A place as anyone sees it (PLACE-02), docs/design/UX.md §3, with what
+ * locals said about it in their suggestions, newest first. Confirmations
+ * arrive with the outcome loop (S08). A merged place opens the place it was
+ * folded into.
  */
 @Component({
   selector: 'wi-place-detail-page',
@@ -62,6 +47,7 @@ export function directionsUrl(
 export class PlaceDetailPage {
   protected readonly m = inject(MESSAGES);
   private readonly placesApi = inject(PlacesApi);
+  private readonly suggestionsApi = inject(SuggestionsApi);
   private readonly nav = inject(NavController);
 
   /** From the route, `/places/:id`. */
@@ -70,6 +56,12 @@ export class PlaceDetailPage {
   protected readonly place = rxResource({
     params: () => this.id(),
     stream: ({ params }) => this.placesApi.byId(params),
+  });
+
+  /** What locals said about it when suggesting it. */
+  protected readonly quotes = rxResource({
+    params: () => this.id(),
+    stream: ({ params }) => this.suggestionsApi.forPlace(params),
   });
 
   /** The place once loaded; reading `value()` of a failed resource throws. */
@@ -90,8 +82,7 @@ export class PlaceDetailPage {
     return place ? directionsUrl(place.location, place.name) : '';
   });
 
-  /** Links open outside the app on the web; on a phone the system hands them to the maps app. */
-  protected readonly linkTarget = Capacitor.isNativePlatform() ? null : '_blank';
+  protected readonly linkTarget = externalLinkTarget();
 
   constructor() {
     effect(() => {

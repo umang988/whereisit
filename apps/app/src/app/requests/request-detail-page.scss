@@ -73,10 +73,35 @@
 
 .suggestions {
   border-top: 1px solid var(--wi-color-border);
+  padding-bottom: var(--wi-space-6);
 
   h2 {
     margin: var(--wi-space-4) var(--wi-space-4) 0;
     font-size: var(--wi-font-size-lg);
     font-weight: var(--wi-font-weight-bold);
   }
+}
+
+.suggestion-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-3);
+  margin: var(--wi-space-3) 0 0;
+  padding: 0 var(--wi-space-4);
+  list-style: none;
+}
+
+.suggestions-error {
+  padding: var(--wi-space-4);
+  text-align: center;
+
+  p {
+    margin: 0 0 var(--wi-space-2);
+    color: var(--wi-color-text-muted);
+  }
+}
+
+.suggest {
+  padding: var(--wi-space-2) var(--wi-space-4);
+  background: var(--wi-color-surface);
 }

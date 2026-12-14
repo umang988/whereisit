@@ -6,9 +6,12 @@ import type {
   LocalityDto,
   MeDto,
   MediaDto,
+  NearbyPlaceDto,
   PlaceDto,
+  PlaceQuoteDto,
   RequestDto,
   SimilarPlaceDto,
+  SuggestionDto,
 } from '@whereisit/shared-models';
 import type { SelectedArea } from '../area/area-store';
 import type { KeyValueStorage } from '../area/key-value-storage';
@@ -129,6 +132,7 @@ export function blazerRequest(overrides: Partial<RequestDto> = {}): RequestDto {
     budgetInr: 1500,
     photo: requestPhoto,
     status: 'open',
+    suggestionsCount: 0,
     author: {
       id: asha.id,
       displayName: 'Asha Rao',
@@ -177,6 +181,55 @@ export function similarLakshmi(): SimilarPlaceDto {
     status: 'active',
     confirmationsCount: 0,
     distanceMeters: 60,
+  };
+}
+
+/** Lakshmi Tailors as place search finds it, 350 m from the centre of Baner. */
+export function nearbyLakshmi(overrides: Partial<NearbyPlaceDto> = {}): NearbyPlaceDto {
+  return { ...similarLakshmi(), distanceMeters: 350, ...overrides };
+}
+
+/** Arjun, who lives in Aundh, a few years in Pune. */
+export const arjun = {
+  id: '0193a000-0000-7000-8000-0000000000a2',
+  displayName: 'Arjun Kale',
+  photoUrl: null,
+  homeCity: 'Pune',
+  inCitySince: '2017-03',
+  bornHere: false,
+};
+
+/** Arjun's suggestion of Lakshmi Tailors on Asha's blazer request. */
+export function lakshmiSuggestion(overrides: Partial<SuggestionDto> = {}): SuggestionDto {
+  const place = lakshmiTailors();
+  return {
+    id: '0193a000-0000-7000-8000-0000000000d1',
+    requestId: blazerRequest().id,
+    body: 'Mr Rao does blazers well, ask for him. About Rs 400 for sleeves.',
+    place: { ...similarLakshmi(), phone: place.phone, distanceMeters: 350 },
+    knowledgeSource: 'regular',
+    affiliation: 'none',
+    author: arjun,
+    trust: { distance: 'under_5km', confirmedSuggestions: 0 },
+    helpfulCount: 2,
+    helpfulByViewer: false,
+    createdAt: new Date(Date.now() - 1_800_000).toISOString(),
+    ...overrides,
+  };
+}
+
+/** What Arjun said about Lakshmi Tailors, as the place page quotes it. */
+export function lakshmiQuote(overrides: Partial<PlaceQuoteDto> = {}): PlaceQuoteDto {
+  const suggestion = lakshmiSuggestion();
+  return {
+    id: suggestion.id,
+    requestId: suggestion.requestId,
+    body: suggestion.body,
+    knowledgeSource: suggestion.knowledgeSource,
+    affiliation: suggestion.affiliation,
+    author: suggestion.author,
+    createdAt: suggestion.createdAt,
+    ...overrides,
   };
 }
 

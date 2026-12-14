@@ -191,6 +191,20 @@ export class UsersService {
     );
   }
 
+  /**
+   * Home localities by person, for distance bands (REP-02). Only for working
+   * out a band in the API: never sent to clients.
+   */
+  async homeLocalities(ids: readonly string[]): Promise<Map<string, string | null>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: users.id, homeLocalityId: users.homeLocalityId })
+      .from(users)
+      .where(inArray(users.id, unique));
+    return new Map(rows.map((row) => [row.id, row.homeLocalityId]));
+  }
+
   /** True when this is the account's verified phone. */
   hasPhone(user: User, e164: string): boolean {
     return (

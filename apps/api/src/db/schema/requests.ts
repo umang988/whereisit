@@ -53,7 +53,10 @@ export const requests = pgTable(
     photoId: uuid('photo_id')
       .unique()
       .references(() => media.id),
+    /** `open` moves to `answered` with the first suggestion. */
     status: requestStatus('status').notNull().default('open'),
+    /** Visible suggestions, kept by the suggestions module through RequestsService. */
+    suggestionsCount: integer('suggestions_count').notNull().default(0),
     /** Phone numbers, links and emails found in the text. The request is posted; moderators review it. */
     flags: contentFlag('flags')
       .array()
@@ -67,7 +70,8 @@ export const requests = pgTable(
     index('requests_locality_id_idx').on(t.localityId, t.id),
     // Posts in the last hour (rate limit), and later "my requests".
     index('requests_author_created_idx').on(t.authorId, t.createdAt),
-    index('requests_location_gix').using('gist', t.location),
+    // Distances in metres (the feed's radius) go through geography, so the index does too.
+    index('requests_location_geog_gix').using('gist', sql`(${t.location}::geography)`),
   ],
 );
 

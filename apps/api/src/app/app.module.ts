@@ -5,11 +5,13 @@ import { RateLimitModule } from '../common/rate-limit';
 import { ConfigModule } from '../config/config.module';
 import type { Env } from '../config/env';
 import { DatabaseModule } from '../db/database.module';
+import { FeedModule } from '../feed/feed.module';
 import { GeoModule } from '../geo/geo.module';
 import { HealthModule } from '../health/health.module';
 import { MediaModule } from '../media/media.module';
 import { PlacesModule } from '../places/places.module';
 import { RequestsModule } from '../requests/requests.module';
+import { SuggestionsModule } from '../suggestions/suggestions.module';
 import { UsersModule } from '../users/users.module';
 
 @Module({})
@@ -29,6 +31,8 @@ export class AppModule {
         MediaModule,
         RequestsModule,
         PlacesModule,
+        SuggestionsModule,
+        FeedModule,
       ],
     };
   }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { CategoryRefDto } from './catalog';
 import type { AreaDto } from './geo';
 import type { MediaDto } from './media';
+import { oneLine, paragraphs } from './text';
 import type { PersonDto } from './users';
 
 /** How soon the asker needs it (ASK-01). It also sets when "Did it work out?" is asked. */
@@ -17,22 +18,6 @@ export const REQUEST_TITLE_MAX = 140;
 export const REQUEST_BODY_MAX = 2000;
 /** ₹1 crore: anything above is a typo. */
 export const REQUEST_BUDGET_MAX_INR = 10_000_000;
-
-/** One line: trimmed, runs of spaces collapsed. */
-function oneLine(value: string): string {
-  return value.trim().replace(/\s+/g, ' ');
-}
-
-/** Paragraphs kept: spaces collapsed within lines, at most one blank line in a row. */
-function paragraphs(value: string): string {
-  return value
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/[^\S\n]+/g, ' ').trim())
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
 
 export const requestTitleSchema = z
   .string()
@@ -108,8 +93,11 @@ export interface RequestDto {
   urgency: Urgency;
   budgetInr: number | null;
   photo: MediaDto | null;
+  /** `open` until the first suggestion arrives, then `answered`. */
   status: RequestStatus;
   author: PersonDto;
+  /** Suggestions from locals that anyone can see (ANS-01). */
+  suggestionsCount: number;
   createdAt: string;
 }
 

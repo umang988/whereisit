@@ -52,6 +52,19 @@ describe('Session', () => {
       expect(session.tokenTransport).toBe('cookie');
     });
 
+    it('makes calls at start wait for the session to come back, so they carry its token', async () => {
+      const { session, authApi } = setUp({ hint: true });
+      const answer = new Subject<AuthSessionDto>();
+      authApi.refresh.mockReturnValue(answer);
+      void session.restore();
+      const token = session.accessToken();
+      await Promise.resolve();
+      const fresh = authSession();
+      answer.next(fresh);
+      answer.complete();
+      await expect(token).resolves.toBe(fresh.accessToken);
+    });
+
     it('restores the session from the cookie', async () => {
       const { session, authApi } = setUp({ hint: true });
       await session.restore();

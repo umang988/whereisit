@@ -3,18 +3,23 @@ import { type ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } f
 import { provideRouter } from '@angular/router';
 import { NavController } from '@ionic/angular/nav-controller';
 import { provideIonicAngular } from '@ionic/angular/provide';
-import { PlacesApi } from '@whereisit/api-client';
-import type { PlaceDto } from '@whereisit/shared-models';
+import { PlacesApi, SuggestionsApi } from '@whereisit/api-client';
+import type { PlaceDto, PlaceQuoteDto } from '@whereisit/shared-models';
 import { type Observable, of, throwError } from 'rxjs';
 import { MESSAGES } from '../i18n/messages';
 import { registerIcons } from '../icons';
 import { MapLibreLoader } from '../map/maplibre-loader';
-import { apiError, lakshmiTailors } from '../testing/fixtures';
-import { directionsUrl, PlaceDetailPage } from './place-detail-page';
+import { apiError, arjun, lakshmiQuote, lakshmiTailors } from '../testing/fixtures';
+import { directionsUrl } from './directions';
+import { PlaceDetailPage } from './place-detail-page';
 
-async function render(answer: () => Observable<PlaceDto>) {
+async function render(
+  answer: () => Observable<PlaceDto>,
+  quotes: () => Observable<PlaceQuoteDto[]> = () => of([]),
+) {
   registerIcons();
   const placesApi = { byId: vi.fn(answer) };
+  const suggestionsApi = { forPlace: vi.fn(quotes) };
   const nav = { navigateForward: vi.fn(async () => true) };
   TestBed.configureTestingModule({
     imports: [PlaceDetailPage],
@@ -22,6 +27,7 @@ async function render(answer: () => Observable<PlaceDto>) {
       provideIonicAngular(),
       provideRouter([]),
       { provide: PlacesApi, useValue: placesApi },
+      { provide: SuggestionsApi, useValue: suggestionsApi },
       { provide: NavController, useValue: nav },
       { provide: MapLibreLoader, useValue: { load: () => Promise.reject(new Error('No WebGL')) } },
     ],
@@ -33,6 +39,7 @@ async function render(answer: () => Observable<PlaceDto>) {
   return {
     fixture,
     placesApi,
+    suggestionsApi,
     nav,
     element: fixture.nativeElement as HTMLElement,
     m: TestBed.inject(MESSAGES),
@@ -150,5 +157,49 @@ describe('directionsUrl', () => {
     expect(directionsUrl(point, 'Lakshmi Tailors', 'web')).toBe(
       'https://www.google.com/maps/dir/?api=1&destination=18.5594,73.7871',
     );
+  });
+
+  it('quotes what locals said when they suggested it, linking to the request', async () => {
+    const owner = lakshmiQuote({
+      id: '0193a000-0000-7000-8000-0000000000d2',
+      body: 'My shop. Alterations in a day.',
+      knowledgeSource: 'regular',
+      affiliation: 'owner_or_staff',
+      author: { ...arjun, displayName: null },
+    });
+    const { element, suggestionsApi } = await render(
+      () => of(lakshmiTailors()),
+      () => of([lakshmiQuote(), owner]),
+    );
+    expect(suggestionsApi.forPlace).toHaveBeenCalledWith(lakshmiTailors().id);
+    const [first, second] = [...element.querySelectorAll('.quotes li')];
+    expect(first.querySelector('blockquote')?.textContent).toBe(lakshmiQuote().body);
+    expect(first.querySelector('figcaption')?.textContent?.trim()).toBe(
+      'Arjun Kale, goes there regularly',
+    );
+    expect(first.querySelector('figcaption a')?.getAttribute('href')).toBe(
+      `/requests/${lakshmiQuote().requestId}`,
+    );
+    expect(first.querySelector('.affiliation')).toBeNull();
+    // A connection is said first, as on the request.
+    expect(second.querySelector('.affiliation')?.textContent?.trim()).toBe('Owner or staff');
+    expect(second.querySelector('figcaption')?.textContent?.trim()).toBe(
+      'A WhereIsIt member, goes there regularly',
+    );
+  });
+
+  it('offers to try the quotes again when they could not load', async () => {
+    let fail = true;
+    const { fixture, element, m } = await render(
+      () => of(lakshmiTailors()),
+      () => (fail ? throwError(() => apiError('network', 0)) : of([lakshmiQuote()])),
+    );
+    expect(element.querySelector('.quotes-error')?.textContent).toContain(m.place.quotesFailed);
+    // The place itself still shows.
+    expect(element.querySelector('h2.name')).not.toBeNull();
+    fail = false;
+    element.querySelector<HTMLElement>('.quotes-error ion-button')?.click();
+    await stable(fixture);
+    expect(element.querySelectorAll('.quotes li')).toHaveLength(1);
   });
 });

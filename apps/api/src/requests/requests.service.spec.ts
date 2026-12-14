@@ -117,6 +117,7 @@ describe('RequestsService (database)', () => {
         inCitySince: '2026-10',
         bornHere: false,
       },
+      suggestionsCount: 0,
       createdAt: expect.any(String),
     });
 

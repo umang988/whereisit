@@ -1,0 +1,218 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/requests/' + id()" [text]="m.common.back" />
+    </ion-buttons>
+    <ion-title role="heading" aria-level="1">{{ m.suggest.title }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @switch (view()) {
+    @case ('loading') {
+      <wi-list-skeleton [rows]="4" />
+    }
+    @case ('not-found') {
+      <wi-empty-state
+        icon="file-tray-outline"
+        [heading]="m.request.notFound.title"
+        [message]="m.request.notFound.message"
+      >
+        <ion-button routerLink="/home">{{ m.request.backHome }}</ion-button>
+      </wi-empty-state>
+    }
+    @case ('error') {
+      <wi-error-state [error]="request.error()" (retry)="request.reload()" />
+    }
+    @case ('own') {
+      <wi-empty-state
+        icon="chatbubbles-outline"
+        [heading]="m.suggest.yourRequest.title"
+        [message]="m.suggest.yourRequest.message"
+      >
+        <ion-button (click)="backToRequest()">{{ m.suggest.backToRequest }}</ion-button>
+      </wi-empty-state>
+    }
+    @case ('closed') {
+      <wi-empty-state
+        icon="lock-closed-outline"
+        [heading]="m.suggest.closed.title"
+        [message]="m.suggest.closed.message"
+      >
+        <ion-button (click)="backToRequest()">{{ m.suggest.backToRequest }}</ion-button>
+      </wi-empty-state>
+    }
+    @case ('ready') {
+      @if (loaded(); as request) {
+        <p class="for">{{ m.suggest.forRequest(request.title) }}</p>
+
+        <section class="section" aria-labelledby="place-heading">
+          <h2 id="place-heading">{{ m.suggest.place }}</h2>
+
+          @if (place(); as place) {
+            <div class="chosen">
+              <ion-icon name="storefront-outline" aria-hidden="true" />
+              <div class="chosen-text">
+                <p class="chosen-name">{{ place.name }}</p>
+                <p class="meta">{{ m.suggest.placeMeta(place.categoryName, place.localityName) }}</p>
+                @if (place.confirmationsCount > 0) {
+                  <p class="meta">{{ m.place.confirmations(place.confirmationsCount) }}</p>
+                }
+              </div>
+              <ion-button fill="clear" size="small" (click)="changePlace()">
+                {{ m.suggest.change }}
+              </ion-button>
+            </div>
+            @if (alreadySuggested()) {
+              <div class="already">
+                <p role="alert">{{ m.suggest.alreadySuggested }}</p>
+                <ion-button fill="outline" size="small" (click)="backToRequest()">
+                  {{ m.suggest.seeIt }}
+                </ion-button>
+              </div>
+            } @else {
+              <p class="field-error" role="alert">{{ errors().place }}</p>
+            }
+          } @else {
+            <ion-searchbar
+              [placeholder]="m.suggest.searchPlaceholder"
+              [attr.aria-label]="m.suggest.search"
+              [value]="query()"
+              [debounce]="0"
+              (ionInput)="typed($event)"
+            />
+
+            @if (resultsFor(); as about) {
+              @if ('category' in about) {
+                <h3 class="results-heading">{{ m.suggest.nearby(about.category) }}</h3>
+              }
+            }
+            @if (results(); as results) {
+              <span class="wi-visually-hidden" role="status">{{ m.suggest.found(results.length) }}</span>
+              @if (results.length > 0) {
+                <ion-list class="results" lines="full">
+                  @for (result of results; track result.id) {
+                    <ion-item button [detail]="false" (click)="choose(result)">
+                      <ion-label>
+                        <h3>{{ result.name }}</h3>
+                        <p>
+                          {{
+                            m.suggest.placeMeta(result.category.name, result.localityName, result.distanceMeters)
+                          }}
+                        </p>
+                        @if (suggestedIds().has(result.id)) {
+                          <p class="here">
+                            <ion-icon name="checkmark-circle-outline" aria-hidden="true" />
+                            {{ m.suggest.alreadyHere }}
+                          </p>
+                        }
+                      </ion-label>
+                    </ion-item>
+                  }
+                </ion-list>
+              } @else if (searchFailed()) {
+                <p class="note" role="alert">{{ m.suggest.searchFailed }}</p>
+              } @else if (resultsFor(); as about) {
+                @if ('typed' in about) {
+                  <p class="note">{{ m.suggest.noResults(about.typed) }}</p>
+                }
+              }
+            }
+
+            <ion-button class="add-place" fill="outline" (click)="addPlace()">
+              <ion-icon slot="start" name="add" aria-hidden="true" />
+              {{ m.suggest.addPlace }}
+            </ion-button>
+            <p class="field-error" role="alert">{{ errors().place }}</p>
+            <p class="note">{{ m.suggest.placeOptional }}</p>
+          }
+        </section>
+
+        <section class="section">
+          <ion-textarea
+            [label]="place() ? m.suggest.why : m.suggest.advice"
+            labelPlacement="stacked"
+            fill="outline"
+            autocapitalize="sentences"
+            [placeholder]="place() ? m.suggest.whyPlaceholder : m.suggest.advicePlaceholder"
+            [autoGrow]="true"
+            [rows]="3"
+            [maxlength]="bodyMax"
+            [counter]="true"
+            [value]="body()"
+            [attr.aria-invalid]="errors().body ? 'true' : null"
+            (ionInput)="body.set($event.detail.value ?? ''); clearError('body')"
+          />
+          <p class="field-error" role="alert">{{ errors().body }}</p>
+        </section>
+
+        <section class="section" aria-labelledby="how-heading">
+          <h2 id="how-heading">{{ m.suggest.how }}</h2>
+          <ion-radio-group
+            aria-labelledby="how-heading"
+            aria-required="true"
+            [attr.aria-invalid]="errors().knowledgeSource ? 'true' : null"
+            [value]="knowledgeSource()"
+            (ionChange)="chooseKnowledge($event)"
+          >
+            <ion-list class="options" lines="none">
+              @for (value of knowledgeSources; track value) {
+                <ion-item>
+                  <ion-radio [value]="value" justify="start" labelPlacement="end">
+                    {{ (place() ? m.suggest.howPlace : m.suggest.howAdvice)[value] }}
+                  </ion-radio>
+                </ion-item>
+              }
+            </ion-list>
+          </ion-radio-group>
+          <p class="field-error" role="alert">{{ errors().knowledgeSource }}</p>
+        </section>
+
+        @if (place()) {
+          <section class="section" aria-labelledby="connected-heading">
+            <h2 id="connected-heading">{{ m.suggest.connected }}</h2>
+            <p class="help" id="connected-help">{{ m.suggest.connectedHelp }}</p>
+            <ion-radio-group
+              aria-labelledby="connected-heading"
+              aria-describedby="connected-help"
+              aria-required="true"
+              [attr.aria-invalid]="errors().affiliation ? 'true' : null"
+              [value]="affiliation()"
+              (ionChange)="chooseAffiliation($event)"
+            >
+              <ion-list class="options" lines="none">
+                @for (value of affiliations; track value) {
+                  <ion-item>
+                    <ion-radio [value]="value" justify="start" labelPlacement="end">
+                      {{ m.suggest.connectedOptions[value] }}
+                    </ion-radio>
+                  </ion-item>
+                }
+              </ion-list>
+            </ion-radio-group>
+            <p class="field-error" role="alert">{{ errors().affiliation }}</p>
+          </section>
+        }
+      }
+    }
+  }
+</ion-content>
+
+@if (view() === 'ready') {
+  <ion-footer>
+    <div class="post">
+      <p class="field-error" role="alert">{{ errors().form }}</p>
+      @if (!keyboardOpen()) {
+        <p class="public-note">{{ m.suggest.publicNote }}</p>
+      }
+      <ion-button expand="block" [disabled]="busy()" (click)="post()">
+        @if (busy()) {
+          <ion-spinner slot="start" name="crescent" aria-hidden="true" />
+          {{ m.suggest.posting }}
+        } @else {
+          {{ m.suggest.post }}
+        }
+      </ion-button>
+    </div>
+  </ion-footer>
+}

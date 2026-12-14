@@ -98,7 +98,7 @@ Each module owns its tables. Modules talk through services or domain events, nev
 | geo | Cities, localities (polygons), mapping a point to its locality, distance bands |
 | catalog | Category tree and synonyms (used to suggest a category) |
 | requests | Create, edit, close, find similar, rate limits |
-| answers | Suggestions, votes, accept, outcomes, confirmations |
+| suggestions | Suggestions, votes, accept, outcomes, confirmations (S07 built suggestions and votes) |
 | places | Community places, duplicate detection and merging, edit suggestions, claims |
 | reputation | Reputation events and per-city scores |
 | ranking | Suggestion and place scores (PRD §9) |
@@ -153,12 +153,12 @@ Key columns. All tables have `id` (UUID v7), `created_at` and `updated_at`.
 | auth_sessions | One row per refresh token: `user_id`, `family_id` (one sign-in on one device), `refresh_token_hash` (SHA-256, unique), `expires_at`, `rotated_at`, `revoked_at`, `revoked_reason`. `device_id` joins when the devices table exists (S08). |
 | otp_challenges | `purpose` (sign_in, verify_phone), `channel` (email, whatsapp), `destination_hash` and `code_hash` (HMAC-SHA256 with a server secret), `user_id?` (the account a phone check is for), `attempts`, `expires_at`, `consumed_at`. Only the newest code for a destination (and account, for phone checks) is accepted. |
 | localities | `city_id`, `name`, `boundary geography(MultiPolygon)`, `centroid geography(Point)` |
-| requests | `author_id`, `client_ref` (unique per author: a repeated post returns the first), `city_id`, `locality_id`, `location geography(Point)` (the locality's centre; never returned to clients), `title`, `body`, `category_id`, `urgency` (today, this_week, whenever), `budget_inr`, `photo_id` (unique), `status` (open, answered, resolved, closed, removed), `flags` (phone_number, link, email: posted, but for review). S05 created these; `allow_business_responses` (R2), `resolved_answer_id` and `search tsvector` arrive with their stories. |
-| answers | `request_id`, `author_id`, `body`, `place_id?`, `knowledge_source` (regular, once, heard), `affiliation` (none, owner_or_staff, family_or_friend), `score`, `status` |
+| requests | `author_id`, `client_ref` (unique per author: a repeated post returns the first), `city_id`, `locality_id`, `location geography(Point)` (the locality's centre; never returned to clients), `title`, `body`, `category_id`, `urgency` (today, this_week, whenever), `budget_inr`, `photo_id` (unique), `status` (open, answered, resolved, closed, removed), `flags` (phone_number, link, email: posted, but for review), `suggestions_count` (S07; the first suggestion moves the status from open to answered). S05 created the rest; `allow_business_responses` (R2), `resolved_suggestion_id` and `search tsvector` arrive with their stories. A gist index on `location::geography` serves the feed's radius queries. |
+| suggestions | `request_id`, `author_id`, `client_ref` (unique per author), `body`, `place_id?` (one visible suggestion per place per request), `knowledge_source` (regular, once, heard), `affiliation` (none, owner_or_staff, family_or_friend), `score` (PRD §9, kept up to date on each vote), `helpful_count`, `status` (visible, removed). Named after the glossary (UX §6), not "answers" (S07). |
 | places | `name`, `category_id`, `location geometry(Point, 4326)` (gist index on `location::geography` for distance queries), `address_text`, `city_id`, `locality_id`, `phone_enc`, `hours jsonb` (opens, closes, closed days), `photo_id`, `created_by` (never returned by the API), `client_ref`, `claimed_vendor_id?` (R2), `status` (active, closed, merged, removed), `merged_into_id`, `confirmations_count`, `last_confirmed_at`, `checked_at`, `flags` |
-| votes | primary key (`user_id`, `answer_id`), `weight` |
-| outcomes | `request_id` (primary key), `answer_id?`, `result` (worked, partly, no, elsewhere), `note` |
-| confirmations | unique (`user_id`, `place_id`), `answer_id?`, `source` (outcome, manual) |
+| suggestion_votes | primary key (`user_id`, `suggestion_id`), `weight` (fixed when the vote is cast, PRD §9) |
+| outcomes | `request_id` (primary key), `suggestion_id?`, `result` (worked, partly, no, elsewhere), `note` |
+| confirmations | unique (`user_id`, `place_id`), `suggestion_id?`, `source` (outcome, manual) |
 | reputation_events | `user_id`, `city_id`, `kind`, `delta`, `ref_type`, `ref_id`. A `user_city_reputation` table holds the rolled-up totals. |
 | vendors | `owner_user_id`, `legal_name`, `display_name`, `gstin?`, `kyc_status`, `verified_at` |
 | subscriptions | `vendor_id`, `plan_id`, `razorpay_subscription_id`, `status`, `current_period_end` |
